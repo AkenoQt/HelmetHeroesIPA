@@ -149,6 +149,3 @@ class ViewController: UIViewController, WKNavigationDelegate {
     })();
     """
 }
-Sent
-Compose
-Write to Melaica Lyanne Cabuso
