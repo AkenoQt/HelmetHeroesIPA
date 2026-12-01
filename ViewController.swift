@@ -1,10 +1,10 @@
 import UIKit
 import WebKit
 
-class ViewController: UIViewController {
+class ViewController: UIViewController, WKNavigationDelegate {
     var webView: WKWebView!
     
-    // PALITAN ITO NG EKSakTONG LINK NG LARO KUNG IBANG WEBSITE ANG GAMIT MO
+    // PALITAN ITO NG EKSakTONG URL NG HELMET HEROES NA NILALARO MO
     let gameURL = "https://helmetheroes.com"
 
     override var prefersStatusBarHidden: Bool { return true }
@@ -27,14 +27,19 @@ class ViewController: UIViewController {
         webView.scrollView.isScrollEnabled = false
         webView.scrollView.bounces = false
         webView.backgroundColor = .black
-        webView.isOpaque = false
-        webView.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
+        webView.navigationDelegate = self
 
         view.addSubview(webView)
 
         if let url = URL(string: gameURL) {
             webView.load(URLRequest(url: url))
         }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        let alert = UIAlertController(title: "Load Error", message: error.localizedDescription, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        present(alert, animated: true)
     }
 
     let gamepadAndFullscreenJS = """
