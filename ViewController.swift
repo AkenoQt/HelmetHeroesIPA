@@ -16,8 +16,8 @@ class ViewController: UIViewController, WKNavigationDelegate {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
 
-        if let jsPath = Bundle.main.path(forResource: "gamepad", ofType: "js"),
-           let jsSource = try? String(contentsOfFile: jsPath, encoding: .utf8) {
+        if let data = Data(base64Encoded: gamepadBase64),
+           let jsSource = String(data: data, encoding: .utf8) {
             let script = WKUserScript(source: jsSource, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
             config.userContentController.addUserScript(script)
         }
@@ -36,4 +36,5 @@ class ViewController: UIViewController, WKNavigationDelegate {
             webView.load(URLRequest(url: url))
         }
     }
-}
+
+    let gamepadBase64 = """
