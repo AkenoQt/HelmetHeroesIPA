@@ -116,26 +116,18 @@ class ViewController: UIViewController, WKNavigationDelegate {
             btn('b-hp',  'h', 'KeyH', 72);
             btn('b-pet', 'p', 'KeyP', 80);
 
-            function sendMouse(type, x, y) {
-                var opts = { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0, buttons: type === 'mouseup' || type === 'click' ? 0 : 1 };
-                c.dispatchEvent(new MouseEvent(type, opts));
-            }
-            c.addEventListener('touchstart', function(e) {
-                if (e.changedTouches.length > 0) {
-                    var t = e.changedTouches.item(0);
-                    sendMouse('mousemove', t.clientX, t.clientY);
-                    sendMouse('mousedown', t.clientX, t.clientY);
-                }
-            }, { passive: true });
-            c.addEventListener('touchend', function(e) {
-                if (e.changedTouches.length > 0) {
-                    var t = e.changedTouches.item(0);
-                    sendMouse('mouseup', t.clientX, t.clientY);
-                    sendMouse('click', t.clientX, t.clientY);
-                }
-            }, { passive: true });
-        }
-        startPad();
-    })();
-    """
-}
+            function fakeClick(x, y) {
+                var base = { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, button: 0 };
+                var pMove = new PointerEvent('pointermove', Object.assign({}, base, { pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 0 }));
+                var pDown = new PointerEvent('pointerdown', Object.assign({}, base, { pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 1 }));
+                var mDown = new MouseEvent('mousedown', Object.assign({}, base, { buttons: 1 }));
+                var pUp   = new PointerEvent('pointerup',   Object.assign({}, base, { pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 0 }));
+                var mUp   = new MouseEvent('mouseup',   Object.assign({}, base, { buttons: 0 }));
+                var clk   = new MouseEvent('click',     Object.assign({}, base, { buttons: 0 }));
+                c.dispatchEvent(pMove); window.dispatchEvent(pMove);
+                setTimeout(function() {
+                    c.dispatchEvent(pDown); document.dispatchEvent(pDown);
+                    c.dispatchEvent(mDown); document.dispatchEvent(mDown);
+                    setTimeout(function() {
+                        c.dispatchEvent(pUp); document.dispatchEvent(pUp);
+                        c.dispatchEvent(mUp); document.dispatchEvent(mUp);
