@@ -1,0 +1,23 @@
+name: HelmetHeroes
+options:
+  bundleIdPrefix: com.custom
+targets:
+  HelmetHeroes:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources: [.]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: HelmetHeroes
+        INFOPLIST_KEY_LSRequiresIPhoneOS: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: NO
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
+        INFOPLIST_KEY_UIStatusBarHidden: YES
+        INFOPLIST_KEY_UIViewControllerBasedStatusBarAppearance: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.custom.helmetheroes
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
