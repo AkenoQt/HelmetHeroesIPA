@@ -79,92 +79,59 @@ class ViewController: UIViewController, WKNavigationDelegate {
             "<div id='b-tlk' class='hb'>TALK</div>"
         ].joined()
 
-        return """
-        (function() {
-            function fixMain() {
-                var m = document.querySelector('meta[name="viewport"]');
-                if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.appendChild(m); }
-                m.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
-                if (!document.getElementById('hh-css1')) {
-                    var s = document.createElement('style');
-                    s.id = 'hh-css1';
-                    s.textContent = "\(css1)";
-                    document.head.appendChild(s);
-                }
-            }
-            if (window.self === window.top) { fixMain(); setInterval(fixMain, 1000); return; }
-
-            function startPad() {
-                var c = document.querySelector('canvas');
-                if (!c) { setTimeout(startPad, 500); return; }
-                if (document.getElementById('hh-pad')) return;
-
-                var s = document.createElement('style');
-                s.textContent = "\(css2)";
-                document.head.appendChild(s);
-
-                function fireMouse(type, x, y) {
-                    var opts = { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, button: 0, buttons: type === 'mouseup' ? 0 : 1 };
-                    c.dispatchEvent(new MouseEvent(type, opts));
-                    window.dispatchEvent(new MouseEvent(type, opts));
-                }
-                c.addEventListener('touchstart', function(e) {
-                    if (e.changedTouches.length > 0) {
-                        var x = e.changedTouches[0].clientX, y = e.changedTouches[0].clientY;
-                        fireMouse('mousemove', x, y);
-                        setTimeout(function() {
-                            fireMouse('mousedown', x, y);
-                            setTimeout(function() { fireMouse('mouseup', x, y); fireMouse('click', x, y); }, 40);
-                        }, 40);
-                    }
-                }, { passive: true });
-
-                var p = document.createElement('div');
-                p.id = 'hh-pad';
-                p.innerHTML = "\(htmlPad)";
-                document.body.appendChild(p);
-
-                var tog = document.createElement('div');
-                tog.id = 'b-tog';
-                tog.textContent = 'PAD';
-                var vis = true;
-                tog.addEventListener('touchstart', function(e) {
-                    e.preventDefault();
-                    vis = !vis;
-                    p.style.display = vis ? 'block' : 'none';
-                    tog.style.opacity = vis ? '1' : '0.45';
-                }, { passive: false });
-                document.body.appendChild(tog);
-
-                function key(k, cd, kc, tp) {
-                    c.focus();
-                    var ev = new KeyboardEvent(tp, { key: k, code: cd, keyCode: kc, which: kc, bubbles: true, cancelable: true });
-                    c.dispatchEvent(ev); document.dispatchEvent(ev); window.dispatchEvent(ev);
-                }
-
-                var jb = document.getElementById('joy-b'), jk = document.getElementById('joy-k'), tid = null;
-                var st = { w: false, a: false, s: false, d: false };
-                function dir(id, on, k, cd, kc) {
-                    if (st[id] === on) return;
-                    st[id] = on;
-                    key(k, cd, kc, on ? 'keydown' : 'keyup');
-                }
-                function move(x, y) {
-                    var r = jb.getBoundingClientRect();
-                    var dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
-                    var dist = Math.hypot(dx, dy);
-                    if (dist > 38) { dx = (dx / dist) * 38; dy = (dy / dist) * 38; }
-                    jk.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
-                    dir('a', dx < -14, 'a', 'KeyA', 65);
-                    dir('d', dx > 14,  'd', 'KeyD', 68);
-                    dir('w', dy < -20, 'w', 'KeyW', 87);
-                    dir('s', dy > 20,  's', 'KeyS', 83);
-                }
-                function stop() {
-                    tid = null;
-                    jk.style.transform = 'translate(0px,0px)';
-                    dir('a', false, 'a', 'KeyA', 65);
-                    dir('d', false, 'd', 'KeyD', 68);
-                    dir('w', false, 'w', 'KeyW', 87);
-                    dir('s', false, 's', 'KeyS', 83);
-                }
+        let jsLines = [
+            "(function() {",
+            "  function fixMain() {",
+            "    var m = document.querySelector('meta[name=\"viewport\"]');",
+            "    if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.appendChild(m); }",
+            "    m.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';",
+            "    if (!document.getElementById('hh-css1')) {",
+            "      var s = document.createElement('style'); s.id = 'hh-css1'; s.textContent = \"\(css1)\"; document.head.appendChild(s);",
+            "    }",
+            "  }",
+            "  if (window.self === window.top) { fixMain(); setInterval(fixMain, 1000); return; }",
+            "  function startPad() {",
+            "    var c = document.querySelector('canvas');",
+            "    if (!c) { setTimeout(startPad, 500); return; }",
+            "    if (document.getElementById('hh-pad')) return;",
+            "    var s = document.createElement('style'); s.textContent = \"\(css2)\"; document.head.appendChild(s);",
+            "    function fireMouse(type, x, y) {",
+            "      var opts = { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, button: 0, buttons: type === 'mouseup' ? 0 : 1 };",
+            "      c.dispatchEvent(new MouseEvent(type, opts)); window.dispatchEvent(new MouseEvent(type, opts));",
+            "    }",
+            "    c.addEventListener('touchstart', function(e) {",
+            "      if (e.changedTouches.length > 0) {",
+            "        var x = e.changedTouches[0].clientX, y = e.changedTouches[0].clientY;",
+            "        fireMouse('mousemove', x, y);",
+            "        setTimeout(function() { fireMouse('mousedown', x, y); setTimeout(function() { fireMouse('mouseup', x, y); fireMouse('click', x, y); }, 40); }, 40);",
+            "      }",
+            "    }, { passive: true });",
+            "    var p = document.createElement('div'); p.id = 'hh-pad'; p.innerHTML = \"\(htmlPad)\"; document.body.appendChild(p);",
+            "    var tog = document.createElement('div'); tog.id = 'b-tog'; tog.textContent = 'PAD'; var vis = true;",
+            "    tog.addEventListener('touchstart', function(e) { e.preventDefault(); vis = !vis; p.style.display = vis ? 'block' : 'none'; tog.style.opacity = vis ? '1' : '0.45'; }, { passive: false });",
+            "    document.body.appendChild(tog);",
+            "    function key(k, cd, kc, tp) {",
+            "      c.focus();",
+            "      var ev = new KeyboardEvent(tp, { key: k, code: cd, keyCode: kc, which: kc, bubbles: true, cancelable: true });",
+            "      c.dispatchEvent(ev); document.dispatchEvent(ev); window.dispatchEvent(ev);",
+            "    }",
+            "    var jb = document.getElementById('joy-b'), jk = document.getElementById('joy-k'), tid = null;",
+            "    var st = { w: false, a: false, s: false, d: false };",
+            "    function dir(id, on, k, cd, kc) { if (st[id] === on) return; st[id] = on; key(k, cd, kc, on ? 'keydown' : 'keyup'); }",
+            "    function move(x, y) {",
+            "      var r = jb.getBoundingClientRect();",
+            "      var dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);",
+            "      var dist = Math.hypot(dx, dy);",
+            "      if (dist > 38) { dx = (dx / dist) * 38; dy = (dy / dist) * 38; }",
+            "      jk.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';",
+            "      dir('a', dx < -14, 'a', 'KeyA', 65);",
+            "      dir('d', dx > 14,  'd', 'KeyD', 68);",
+            "      dir('w', dy < -20, 'w', 'KeyW', 87);",
+            "      dir('s', dy > 20,  's', 'KeyS', 83);",
+            "    }",
+            "    function stop() {",
+            "      tid = null; jk.style.transform = 'translate(0px,0px)';",
+            "      dir('a', false, 'a', 'KeyA', 65); dir('d', false, 'd', 'KeyD', 68); dir('w', false, 'w', 'KeyW', 87); dir('s', false, 's', 'KeyS', 83);",
+            "    }",
+            "    jb.addEventListener('touchstart', function(e) { e.preventDefault(); if (tid === null && e.changedTouches.length > 0) { var t = e.changedTouches.item(0); tid = t.identifier; move(t.clientX, t.clientY); } }, { passive: false });",
+            "    jb.addEventListener('touchmove', function(e) { e.preventDefault(); for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches.item(i); if (t && t.identifier === tid) move(t.clientX, t.clientY); } }, { passive: false });",
