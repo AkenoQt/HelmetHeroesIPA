@@ -1,5 +1,5 @@
 (function() {
-    if (window.self === window.top) {
+    function applyMainPageStyle() {
         let meta = document.querySelector('meta[name="viewport"]');
         if (!meta) {
             meta = document.createElement('meta');
@@ -8,26 +8,34 @@
         }
         meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
 
-        const style = document.createElement('style');
-        style.innerHTML = `
-            html, body {
-                margin: 0 !important; padding: 0 !important;
-                width: 100vw !important; height: 100vh !important;
-                overflow: hidden !important; background: #000 !important;
-                touch-action: none !important; user-select: none !important;
-            }
-            iframe[src*="facebook"], .fb-page, .fb_iframe_widget,
-            footer, .footer, header, nav, .itchio_bar {
-                display: none !important;
-            }
-            iframe:not([src*="facebook"]) {
-                width: 100vw !important; height: calc(100vh + 36px) !important;
-                max-width: 100vw !important; max-height: none !important;
-                position: fixed !important; top: 0 !important; left: 0 !important;
-                border: none !important; z-index: 1 !important;
-            }
-        `;
-        document.head.appendChild(style);
+        if (!document.getElementById('hh-main-style')) {
+            const style = document.createElement('style');
+            style.id = 'hh-main-style';
+            style.textContent = `
+                html, body {
+                    margin: 0 !important; padding: 0 !important;
+                    width: 100vw !important; height: 100vh !important;
+                    overflow: hidden !important; background: #000 !important;
+                    touch-action: none !important; user-select: none !important;
+                }
+                iframe[src*="facebook"], .fb-page, .fb_iframe_widget,
+                footer, .footer, header, nav, .itchio_bar {
+                    display: none !important;
+                }
+                iframe:not([src*="facebook"]) {
+                    width: 100vw !important; height: calc(100vh + 36px) !important;
+                    max-width: 100vw !important; max-height: none !important;
+                    position: fixed !important; top: 0 !important; left: 0 !important;
+                    border: none !important; z-index: 1 !important;
+                }
+            `;
+            document.head.appendChild(style);
+        }
+    }
+
+    if (window.self === window.top) {
+        applyMainPageStyle();
+        setInterval(applyMainPageStyle, 1000);
         return;
     }
 
@@ -40,7 +48,7 @@
         if (document.getElementById('hh-gamepad')) return;
 
         const style = document.createElement('style');
-        style.innerHTML = `
+        style.textContent = `
             html, body {
                 margin: 0 !important; padding: 0 !important;
                 width: 100vw !important; height: 100vh !important;
@@ -115,13 +123,13 @@
 
         const toggle = document.createElement('div');
         toggle.id = 'btn-toggle';
-        toggle.innerText = '🎮';
+        toggle.textContent = '🎮';
         let visible = true;
         toggle.addEventListener('touchstart', (e) => {
             e.preventDefault();
             visible = !visible;
             pad.style.display = visible ? 'block' : 'none';
-        });
+        }, { passive: false });
         document.body.appendChild(toggle);
 
         function triggerKey(key, code, keyCode, type) {
@@ -207,9 +215,3 @@
             if (!el) return;
             el.addEventListener('touchstart', (e) => {
                 e.preventDefault();
-                el.classList.add('active');
-                keys.forEach(k => triggerKey(k.key, k.code, k.keyCode, 'keydown'));
-            }, { passive: false });
-            el.addEventListener('touchend', (e) => {
-                e.preventDefault();
-                el.classList.remove('active');
