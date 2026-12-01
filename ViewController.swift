@@ -61,12 +61,13 @@ class ViewController: UIViewController, WKNavigationDelegate {
                 opacity: 0 !important;
                 pointer-events: none !important;
             }
-            /* Tanging ang Game Canvas lang ang i-full screen */
-            canvas {
+            /* I-full screen ang game canvas at ang game iframe (maliban sa Facebook) */
+            canvas, #game, iframe:not([src*="facebook"]) {
                 width: 100vw !important; height: 100vh !important;
                 max-width: 100vw !important; max-height: 100vh !important;
                 object-fit: fill !important; position: fixed !important;
                 top: 0 !important; left: 0 !important;
+                border: none !important;
                 z-index: 1 !important;
             }
             #hh-gamepad { position: fixed; inset: 0; pointer-events: none; z-index: 999999; font-family: sans-serif; }
@@ -123,13 +124,27 @@ class ViewController: UIViewController, WKNavigationDelegate {
         document.body.appendChild(toggle);
 
         function triggerKey(key, code, keyCode, type) {
-            const target = document.querySelector('canvas') || document.activeElement || document;
             const event = new KeyboardEvent(type, {
                 key: key, code: code, keyCode: keyCode, which: keyCode, bubbles: true, cancelable: true
             });
+            const target = document.querySelector('canvas') || document.activeElement || document;
             target.dispatchEvent(event);
             window.dispatchEvent(event);
             document.dispatchEvent(event);
+
+            // Ipadala rin sa loob ng game iframe kung nandoon ang canvas
+            document.querySelectorAll('iframe:not([src*="facebook"])').forEach(iframe => {
+                try {
+                    const iDoc = iframe.contentDocument || iframe.contentWindow.document;
+                    const iCanvas = iDoc.querySelector('canvas') || iDoc.body;
+                    iCanvas.dispatchEvent(new KeyboardEvent(type, {
+                        key: key, code: code, keyCode: keyCode, which: keyCode, bubbles: true, cancelable: true
+                    }));
+                    iframe.contentWindow.dispatchEvent(new KeyboardEvent(type, {
+                        key: key, code: code, keyCode: keyCode, which: keyCode, bubbles: true, cancelable: true
+                    }));
+                } catch(e) {}
+            });
         }
 
         function bindDualButton(id, keys) {
