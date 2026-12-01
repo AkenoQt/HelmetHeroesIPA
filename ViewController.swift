@@ -115,6 +115,25 @@ class ViewController: UIViewController, WKNavigationDelegate {
             btn('b-tlk', 'v', 'KeyV', 86);
             btn('b-hp',  'h', 'KeyH', 72);
             btn('b-pet', 'p', 'KeyP', 80);
+
+            function sendMouse(type, x, y) {
+                var opts = { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y, button: 0, buttons: type === 'mouseup' || type === 'click' ? 0 : 1 };
+                c.dispatchEvent(new MouseEvent(type, opts));
+            }
+            c.addEventListener('touchstart', function(e) {
+                if (e.changedTouches.length > 0) {
+                    var t = e.changedTouches.item(0);
+                    sendMouse('mousemove', t.clientX, t.clientY);
+                    sendMouse('mousedown', t.clientX, t.clientY);
+                }
+            }, { passive: true });
+            c.addEventListener('touchend', function(e) {
+                if (e.changedTouches.length > 0) {
+                    var t = e.changedTouches.item(0);
+                    sendMouse('mouseup', t.clientX, t.clientY);
+                    sendMouse('click', t.clientX, t.clientY);
+                }
+            }, { passive: true });
         }
         startPad();
     })();
