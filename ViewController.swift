@@ -3,7 +3,6 @@ import WebKit
 
 class ViewController: UIViewController, WKNavigationDelegate {
     var webView: WKWebView!
-    
     let gameURL = "https://helmet-heroes.com"
 
     override var prefersStatusBarHidden: Bool { return true }
@@ -17,8 +16,7 @@ class ViewController: UIViewController, WKNavigationDelegate {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
 
-        // forMainFrameOnly: false para pumasok ang script sa loob ng itch.io game frame
-        let script = WKUserScript(source: gamepadAndFullscreenJS, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
+        let script = WKUserScript(source: gamepadJS, injectionTime: .atDocumentEnd, forMainFrameOnly: false)
         config.userContentController.addUserScript(script)
 
         webView = WKWebView(frame: view.bounds, configuration: config)
@@ -36,157 +34,86 @@ class ViewController: UIViewController, WKNavigationDelegate {
         }
     }
 
-    let gamepadAndFullscreenJS = """
+    let gamepadJS = """
     (function() {
-        // 1. Kung nasa Main Page (helmet-heroes.com), i-full screen ang game iframe at itago ang ads/widgets
-        if (window.self === window.top) {
-            let meta = document.querySelector('meta[name="viewport"]');
-            if (!meta) {
-                meta = document.createElement('meta');
-                meta.name = 'viewport';
-                document.head.appendChild(meta);
+        function fixMain() {
+            var m = document.querySelector('meta[name="viewport"]');
+            if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.appendChild(m); }
+            m.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
+            if (!document.getElementById('hh-css1')) {
+                var s = document.createElement('style');
+                s.id = 'hh-css1';
+                s.textContent = 'html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;touch-action:none!important;user-select:none!important;} iframe[src*="facebook"],.fb-page,.fb_iframe_widget,footer,.footer,header,nav,.itchio_bar{display:none!important;} iframe:not([src*="facebook"]){width:100vw!important;height:calc(100vh + 36px)!important;max-width:100vw!important;max-height:none!important;position:fixed!important;top:0!important;left:0!important;border:none!important;z-index:1!important;}';
+                document.head.appendChild(s);
             }
-            meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
-
-            const style = document.createElement('style');
-            style.innerHTML = `
-                html, body {
-                    margin: 0 !important; padding: 0 !important;
-                    width: 100vw !important; height: 100vh !important;
-                    overflow: hidden !important; background: #000 !important;
-                    touch-action: none !important; user-select: none !important;
-                }
-                iframe[src*="facebook"], .fb-page, .fb_iframe_widget,
-                footer, .footer, header, nav {
-                    display: none !important;
-                }
-                iframe:not([src*="facebook"]) {
-                    width: 100vw !important; height: 100vh !important;
-                    max-width: 100vw !important; max-height: 100vh !important;
-                    position: fixed !important; top: 0 !important; left: 0 !important;
-                    border: none !important; z-index: 1 !important;
-                }
-            `;
-            document.head.appendChild(style);
-            return;
         }
+        if (window.self === window.top) { fixMain(); setInterval(fixMain, 1000); return; }
 
-        // 2. Kung nasa loob ng Game Iframe (itch.io / game canvas), dito ilagay ang Gamepad para direktang gumana
-        function initGamepad() {
-            const canvas = document.querySelector('canvas');
-            if (!canvas) {
-                setTimeout(initGamepad, 500);
-                return;
-            }
-            if (document.getElementById('hh-gamepad')) return;
+        function startPad() {
+            var c = document.querySelector('canvas');
+            if (!c) { setTimeout(startPad, 500); return; }
+            if (document.getElementById('hh-pad')) return;
 
-            const style = document.createElement('style');
-            style.innerHTML = `
-                html, body {
-                    margin: 0 !important; padding: 0 !important;
-                    width: 100vw !important; height: 100vh !important;
-                    overflow: hidden !important; background: #000 !important;
-                    touch-action: none !important; user-select: none !important;
-                }
-                /* Itago ang itch.io bar sa baba */
-                .footer, .itchio_bar, a[href*="itch.io"], button[title*="Fullscreen"] {
-                    display: none !important;
-                }
-                canvas {
-                    width: 100vw !important; height: 100vh !important;
-                    max-width: 100vw !important; max-height: 100vh !important;
-                    object-fit: fill !important; position: fixed !important;
-                    top: 0 !important; left: 0 !important;
-                }
-                #hh-gamepad { position: fixed; inset: 0; pointer-events: none; z-index: 999999; font-family: sans-serif; }
-                .hh-btn {
-                    pointer-events: auto; position: fixed;
-                    background: rgba(255, 255, 255, 0.25);
-                    border: 2px solid rgba(255, 255, 255, 0.5);
-                    color: white; font-weight: bold;
-                    display: flex; align-items: center; justify-content: center;
-                    border-radius: 50%; touch-action: none;
-                }
-                .hh-btn:active, .hh-btn.active { background: rgba(255, 255, 255, 0.6); transform: scale(0.94); }
-                #btn-up    { width: 52px; height: 52px; left: 75px;  bottom: 135px; }
-                #btn-down  { width: 52px; height: 52px; left: 75px;  bottom: 25px;  }
-                #btn-left  { width: 52px; height: 52px; left: 20px;  bottom: 80px;  }
-                #btn-right { width: 52px; height: 52px; left: 130px; bottom: 80px;  }
-                #btn-space { width: 68px; height: 68px; right: 25px;  bottom: 30px;  font-size: 13px; background: rgba(255, 80, 80, 0.35); }
-                #btn-1     { width: 50px; height: 50px; right: 105px; bottom: 30px;  }
-                #btn-2     { width: 50px; height: 50px; right: 95px;  bottom: 95px;  }
-                #btn-3     { width: 50px; height: 50px; right: 30px;  bottom: 110px; }
-                #btn-toggle {
-                    pointer-events: auto; position: fixed; top: 45px; right: 16px;
-                    width: 36px; height: 36px; border-radius: 10px;
-                    background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.4);
-                    color: white; font-size: 16px; display: flex; align-items: center; justify-content: center;
-                    z-index: 1000000;
-                }
-            `;
-            document.head.appendChild(style);
+            var s = document.createElement('style');
+            s.textContent = 'html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;touch-action:none!important;user-select:none!important;} .footer,.itchio_bar,a[href*="itch.io"],button[title*="Fullscreen"]{display:none!important;} canvas{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;} #hh-pad{position:fixed;inset:0;pointer-events:none;z-index:999999;font-family:sans-serif;} #joy-b{pointer-events:auto;position:fixed;left:36px;bottom:34px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,0.18);border:2px solid rgba(255,255,255,0.45);touch-action:none;} #joy-k{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,0.62);border:2px solid #fff;pointer-events:none;} .hb{pointer-events:auto;position:fixed;background:rgba(255,255,255,0.24);border:2px solid rgba(255,255,255,0.52);color:#fff;font-weight:bold;font-size:14px;display:flex;align-items:center;justify-content:center;border-radius:50%;touch-action:none;} .hb:active,.hb.on{background:rgba(255,255,255,0.65);transform:scale(0.92);} #b-atk{width:76px;height:76px;right:24px;bottom:28px;background:rgba(255,80,80,0.38);} #b-jmp{width:62px;height:62px;right:30px;bottom:118px;background:rgba(80,180,255,0.38);font-size:12px;} #b-1{width:52px;height:52px;right:112px;bottom:32px;} #b-2{width:52px;height:52px;right:104px;bottom:98px;} #b-3{width:50px;height:50px;right:168px;bottom:54px;} #b-pk{width:44px;height:44px;right:102px;bottom:162px;font-size:11px;}';
+            document.head.appendChild(s);
 
-            const pad = document.createElement('div');
-            pad.id = 'hh-gamepad';
-            pad.innerHTML = `
-                <div id="btn-up" class="hh-btn">▲</div>
-                <div id="btn-down" class="hh-btn">▼</div>
-                <div id="btn-left" class="hh-btn">◀</div>
-                <div id="btn-right" class="hh-btn">▶</div>
-                <div id="btn-space" class="hh-btn">ATK</div>
-                <div id="btn-1" class="hh-btn">1</div>
-                <div id="btn-2" class="hh-btn">2</div>
-                <div id="btn-3" class="hh-btn">3</div>
-            `;
-            document.body.appendChild(pad);
+            var p = document.createElement('div');
+            p.id = 'hh-pad';
+            p.innerHTML = '<div id="joy-b"><div id="joy-k"></div></div><div id="b-atk" class="hb">ATK</div><div id="b-jmp" class="hb">JUMP</div><div id="b-1" class="hb">1</div><div id="b-2" class="hb">2</div><div id="b-3" class="hb">3</div><div id="b-pk" class="hb">PICK</div>';
+            document.body.appendChild(p);
 
-            const toggle = document.createElement('div');
-            toggle.id = 'btn-toggle';
-            toggle.innerText = '🎮';
-            let visible = true;
-            toggle.addEventListener('touchstart', (e) => {
-                e.preventDefault();
-                visible = !visible;
-                pad.style.display = visible ? 'block' : 'none';
-            });
-            document.body.appendChild(toggle);
-
-            function triggerKey(key, code, keyCode, type) {
-                canvas.focus();
-                const event = new KeyboardEvent(type, {
-                    key: key, code: code, keyCode: keyCode, which: keyCode, bubbles: true, cancelable: true
-                });
-                canvas.dispatchEvent(event);
-                document.dispatchEvent(event);
-                window.dispatchEvent(event);
+            function key(k, cd, kc, tp) {
+                c.focus();
+                var ev = new KeyboardEvent(tp, { key: k, code: cd, keyCode: kc, which: kc, bubbles: true, cancelable: true });
+                c.dispatchEvent(ev); document.dispatchEvent(ev); window.dispatchEvent(ev);
             }
 
-            function bindDualButton(id, keys) {
-                const el = document.getElementById(id);
+            var jb = document.getElementById('joy-b'), jk = document.getElementById('joy-k'), tid = null;
+            var st = { w: false, a: false, s: false, d: false };
+            function dir(id, on, k, cd, kc) {
+                if (st[id] === on) return;
+                st[id] = on;
+                key(k, cd, kc, on ? 'keydown' : 'keyup');
+            }
+            function move(x, y) {
+                var r = jb.getBoundingClientRect();
+                var dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
+                var dist = Math.hypot(dx, dy);
+                if (dist > 38) { dx = (dx / dist) * 38; dy = (dy / dist) * 38; }
+                jk.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+                dir('a', dx < -14, 'a', 'KeyA', 65);
+                dir('d', dx > 14,  'd', 'KeyD', 68);
+                dir('w', dy < -20, 'w', 'KeyW', 87);
+                dir('s', dy > 20,  's', 'KeyS', 83);
+            }
+            function stop() {
+                tid = null;
+                jk.style.transform = 'translate(0px,0px)';
+                dir('a', false, 'a', 'KeyA', 65);
+                dir('d', false, 'd', 'KeyD', 68);
+                dir('w', false, 'w', 'KeyW', 87);
+                dir('s', false, 's', 'KeyS', 83);
+            }
+            jb.addEventListener('touchstart', function(e) { e.preventDefault(); if (tid === null && e.changedTouches.length > 0) { var t = e.changedTouches.item(0); tid = t.identifier; move(t.clientX, t.clientY); } }, { passive: false });
+            jb.addEventListener('touchmove', function(e) { e.preventDefault(); for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches.item(i); if (t && t.identifier === tid) move(t.clientX, t.clientY); } }, { passive: false });
+            jb.addEventListener('touchend', function(e) { for (var i = 0; i < e.changedTouches.length; i++) { var t = e.changedTouches.item(i); if (t && t.identifier === tid) stop(); } }, { passive: false });
+            jb.addEventListener('touchcancel', stop);
+
+            function btn(id, k, cd, kc) {
+                var el = document.getElementById(id);
                 if (!el) return;
-                el.addEventListener('touchstart', (e) => {
-                    e.preventDefault();
-                    el.classList.add('active');
-                    keys.forEach(k => triggerKey(k.key, k.code, k.keyCode, 'keydown'));
-                }, { passive: false });
-                el.addEventListener('touchend', (e) => {
-                    e.preventDefault();
-                    el.classList.remove('active');
-                    keys.forEach(k => triggerKey(k.key, k.code, k.keyCode, 'keyup'));
-                }, { passive: false });
+                el.addEventListener('touchstart', function(e) { e.preventDefault(); el.classList.add('on'); key(k, cd, kc, 'keydown'); }, { passive: false });
+                el.addEventListener('touchend', function(e) { e.preventDefault(); el.classList.remove('on'); key(k, cd, kc, 'keyup'); }, { passive: false });
             }
-
-            bindDualButton('btn-up',    [{key: 'ArrowUp', code: 'ArrowUp', keyCode: 38}, {key: 'w', code: 'KeyW', keyCode: 87}]);
-            bindDualButton('btn-down',  [{key: 'ArrowDown', code: 'ArrowDown', keyCode: 40}, {key: 's', code: 'KeyS', keyCode: 83}]);
-            bindDualButton('btn-left',  [{key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37}, {key: 'a', code: 'KeyA', keyCode: 65}]);
-            bindDualButton('btn-right', [{key: 'ArrowRight', code: 'ArrowRight', keyCode: 39}, {key: 'd', code: 'KeyD', keyCode: 68}]);
-            bindDualButton('btn-space', [{key: ' ', code: 'Space', keyCode: 32}]);
-            bindDualButton('btn-1',     [{key: '1', code: 'Digit1', keyCode: 49}]);
-            bindDualButton('btn-2',     [{key: '2', code: 'Digit2', keyCode: 50}]);
-            bindDualButton('btn-3',     [{key: '3', code: 'Digit3', keyCode: 51}]);
+            btn('b-atk', ' ', 'Space', 32);
+            btn('b-jmp', 'w', 'KeyW', 87);
+            btn('b-1',   'n', 'KeyN', 78);
+            btn('b-2',   'm', 'KeyM', 77);
+            btn('b-3',   'b', 'KeyB', 66);
+            btn('b-pk',  'e', 'KeyE', 69);
         }
-
-        initGamepad();
+        startPad();
     })();
     """
 }
