@@ -43,7 +43,9 @@ class ViewController: UIViewController, WKNavigationDelegate {
             if (!document.getElementById('hh-css1')) {
                 var s = document.createElement('style');
                 s.id = 'hh-css1';
-                s.textContent = 'html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;user-select:none!important;} iframe[src*="facebook"],.fb-page,.fb_iframe_widget,footer,.footer,header,nav,.itchio_bar{display:none!important;} iframe:not([src*="facebook"]){width:100vw!important;height:calc(100vh + 36px)!important;max-width:100vw!important;max-height:none!important;position:fixed!important;top:0!important;left:0!important;border:none!important;z-index:1!important;}';
+                s.textContent = 'html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;user-select:none!important;}' +
+                    'iframe[src*="facebook"],.fb-page,.fb_iframe_widget,footer,.footer,header,nav,.itchio_bar{display:none!important;}' +
+                    'iframe:not([src*="facebook"]){width:100vw!important;height:calc(100vh + 36px)!important;max-width:100vw!important;max-height:none!important;position:fixed!important;top:0!important;left:0!important;border:none!important;z-index:1!important;}';
                 document.head.appendChild(s);
             }
         }
@@ -55,12 +57,32 @@ class ViewController: UIViewController, WKNavigationDelegate {
             if (document.getElementById('hh-pad')) return;
 
             var s = document.createElement('style');
-            s.textContent = 'html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;user-select:none!important;} .footer,.itchio_bar,a[href*="itch.io"],button[title*="Fullscreen"]{display:none!important;} canvas{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;touch-action:manipulation!important;} #hh-pad{position:fixed;inset:0;pointer-events:none;z-index:999999;font-family:sans-serif;} #joy-b{pointer-events:auto;position:fixed;left:36px;bottom:34px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,0.18);border:2px solid rgba(255,255,255,0.45);touch-action:none;} #joy-k{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,0.62);border:2px solid #fff;pointer-events:none;} .hb{pointer-events:auto;position:fixed;background:rgba(255,255,255,0.24);border:2px solid rgba(255,255,255,0.52);color:#fff;font-weight:bold;font-size:14px;display:flex;align-items:center;justify-content:center;border-radius:50%;touch-action:none;} .hb:active,.hb.on{background:rgba(255,255,255,0.65);transform:scale(0.92);} #b-atk{width:76px;height:76px;right:24px;bottom:28px;background:rgba(255,80,80,0.38);} #b-jmp{width:62px;height:62px;right:30px;bottom:118px;background:rgba(80,180,255,0.38);font-size:12px;} #b-1{width:52px;height:52px;right:112px;bottom:32px;} #b-2{width:52px;height:52px;right:104px;bottom:98px;} #b-3{width:50px;height:50px;right:168px;bottom:54px;} #b-pk{width:44px;height:44px;right:102px;bottom:162px;font-size:11px;} #b-tlk{width:44px;height:44px;right:156px;bottom:122px;background:rgba(255,220,70,0.38);font-size:11px;} #b-hp{width:46px;height:46px;left:38px;bottom:172px;background:rgba(70,220,100,0.4);font-size:12px;} #b-pet{width:46px;height:46px;left:96px;bottom:172px;background:rgba(255,165,50,0.4);font-size:11px;}';
+            s.textContent = 'html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;user-select:none!important;}' +
+                '.footer,.itchio_bar,a[href*="itch.io"],button[title*="Fullscreen"]{display:none!important;}' +
+                'canvas{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;touch-action:manipulation!important;}' +
+                '#hh-pad{position:fixed;inset:0;pointer-events:none;z-index:999999;font-family:sans-serif;}' +
+                '#joy-b{pointer-events:auto;position:fixed;left:36px;bottom:34px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,0.18);border:2px solid rgba(255,255,255,0.45);touch-action:none;}' +
+                '#joy-k{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,0.62);border:2px solid #fff;pointer-events:none;}' +
+                '.hb{pointer-events:auto;position:fixed;background:rgba(255,255,255,0.24);border:2px solid rgba(255,255,255,0.52);color:#fff;font-weight:bold;font-size:14px;display:flex;align-items:center;justify-content:center;border-radius:50%;touch-action:none;}' +
+                '.hb:active,.hb.on{background:rgba(255,255,255,0.65);transform:scale(0.92);}' +
+                '#b-atk{width:76px;height:76px;right:24px;bottom:28px;background:rgba(255,80,80,0.38);}' +
+                '#b-jmp{width:62px;height:62px;right:30px;bottom:118px;background:rgba(80,180,255,0.38);font-size:12px;}' +
+                '#b-1{width:52px;height:52px;right:112px;bottom:32px;}' +
+                '#b-2{width:52px;height:52px;right:104px;bottom:98px;}' +
+                '#b-3{width:50px;height:50px;right:168px;bottom:54px;}' +
+                '#b-pk{width:44px;height:44px;right:102px;bottom:162px;font-size:11px;}' +
+                '#b-tlk{width:44px;height:44px;right:156px;bottom:122px;background:rgba(255,220,70,0.38);font-size:11px;}' +
+                '#b-hp{width:46px;height:46px;left:38px;bottom:172px;background:rgba(70,220,100,0.4);font-size:12px;}' +
+                '#b-pet{width:46px;height:46px;left:96px;bottom:172px;background:rgba(255,165,50,0.4);font-size:11px;}';
             document.head.appendChild(s);
 
             var p = document.createElement('div');
             p.id = 'hh-pad';
-            p.innerHTML = '<div id="joy-b"><div id="joy-k"></div></div><div id="b-hp" class="hb">HP</div><div id="b-pet" class="hb">PET</div><div id="b-atk" class="hb">ATK</div><div id="b-jmp" class="hb">JUMP</div><div id="b-1" class="hb">1</div><div id="b-2" class="hb">2</div><div id="b-3" class="hb">3</div><div id="b-pk" class="hb">PICK</div><div id="b-tlk" class="hb">TALK</div>';
+            p.innerHTML = '<div id="joy-b"><div id="joy-k"></div></div>' +
+                '<div id="b-hp" class="hb">HP</div><div id="b-pet" class="hb">PET</div>' +
+                '<div id="b-atk" class="hb">ATK</div><div id="b-jmp" class="hb">JUMP</div>' +
+                '<div id="b-1" class="hb">1</div><div id="b-2" class="hb">2</div><div id="b-3" class="hb">3</div>' +
+                '<div id="b-pk" class="hb">PICK</div><div id="b-tlk" class="hb">TALK</div>';
             document.body.appendChild(p);
 
             function key(k, cd, kc, tp) {
@@ -124,10 +146,3 @@ class ViewController: UIViewController, WKNavigationDelegate {
                 var pUp   = new PointerEvent('pointerup',   Object.assign({}, base, { pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 0 }));
                 var mUp   = new MouseEvent('mouseup',   Object.assign({}, base, { buttons: 0 }));
                 var clk   = new MouseEvent('click',     Object.assign({}, base, { buttons: 0 }));
-                c.dispatchEvent(pMove); window.dispatchEvent(pMove);
-                setTimeout(function() {
-                    c.dispatchEvent(pDown); document.dispatchEvent(pDown);
-                    c.dispatchEvent(mDown); document.dispatchEvent(mDown);
-                    setTimeout(function() {
-                        c.dispatchEvent(pUp); document.dispatchEvent(pUp);
-                        c.dispatchEvent(mUp); document.dispatchEvent(mUp);
