@@ -4,8 +4,7 @@ import WebKit
 class ViewController: UIViewController, WKNavigationDelegate {
     var webView: WKWebView!
     
-    // PALITAN ITO NG EKSakTONG URL NG HELMET HEROES NA NILALARO MO
-    let gameURL = "https://helmetheroes.com"
+    let gameURL = "https://www.helmet-heroes.com/"
 
     override var prefersStatusBarHidden: Bool { return true }
     override var prefersHomeIndicatorAutoHidden: Bool { return true }
@@ -34,12 +33,6 @@ class ViewController: UIViewController, WKNavigationDelegate {
         if let url = URL(string: gameURL) {
             webView.load(URLRequest(url: url))
         }
-    }
-
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        let alert = UIAlertController(title: "Load Error", message: error.localizedDescription, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "OK", style: .default))
-        present(alert, animated: true)
     }
 
     let gamepadAndFullscreenJS = """
@@ -126,31 +119,36 @@ class ViewController: UIViewController, WKNavigationDelegate {
             });
             target.dispatchEvent(event);
             window.dispatchEvent(event);
+            document.dispatchEvent(event);
         }
 
-        function bindButton(id, key, code, keyCode) {
+        function bindDualButton(id, keys) {
             const el = document.getElementById(id);
             if (!el) return;
             el.addEventListener('touchstart', (e) => {
                 e.preventDefault();
                 el.classList.add('active');
-                triggerKey(key, code, keyCode, 'keydown');
+                keys.forEach(k => triggerKey(k.key, k.code, k.keyCode, 'keydown'));
             }, { passive: false });
             el.addEventListener('touchend', (e) => {
                 e.preventDefault();
                 el.classList.remove('active');
-                triggerKey(key, code, keyCode, 'keyup');
+                keys.forEach(k => triggerKey(k.key, k.code, k.keyCode, 'keyup'));
             }, { passive: false });
         }
 
-        bindButton('btn-up',    'w', 'KeyW', 87);
-        bindButton('btn-down',  's', 'KeyS', 83);
-        bindButton('btn-left',  'a', 'KeyA', 65);
-        bindButton('btn-right', 'd', 'KeyD', 68);
-        bindButton('btn-space', ' ', 'Space', 32);
-        bindButton('btn-1',     '1', 'Digit1', 49);
-        bindButton('btn-2',     '2', 'Digit2', 50);
-        bindButton('btn-3',     '3', 'Digit3', 51);
+        // Nagpapadala ng parehong Arrow Keys at WASD para sigurado ang galaw
+        bindDualButton('btn-up',    [{key: 'ArrowUp', code: 'ArrowUp', keyCode: 38}, {key: 'w', code: 'KeyW', keyCode: 87}]);
+        bindDualButton('btn-down',  [{key: 'ArrowDown', code: 'ArrowDown', keyCode: 40}, {key: 's', code: 'KeyS', keyCode: 83}]);
+        bindDualButton('btn-left',  [{key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37}, {key: 'a', code: 'KeyA', keyCode: 65}]);
+        bindDualButton('btn-right', [{key: 'ArrowRight', code: 'ArrowRight', keyCode: 39}, {key: 'd', code: 'KeyD', keyCode: 68}]);
+        bindDualButton('btn-space', [{key: ' ', code: 'Space', keyCode: 32}]);
+        bindDualButton('btn-1',     [{key: '1', code: 'Digit1', keyCode: 49}]);
+        bindDualButton('btn-2',     [{key: '2', code: 'Digit2', keyCode: 50}]);
+        bindDualButton('btn-3',     [{key: '3', code: 'Digit3', keyCode: 51}]);
     })();
     """
 }
+Sent
+Compose
+Write to Melaica Lyanne Cabuso
