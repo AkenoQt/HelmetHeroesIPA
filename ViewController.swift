@@ -4,7 +4,7 @@ import WebKit
 class ViewController: UIViewController, WKNavigationDelegate {
     var webView: WKWebView!
     
-    let gameURL = "https://www.helmet-heroes.com/"
+    let gameURL = "https://helmet-heroes.com"
 
     override var prefersStatusBarHidden: Bool { return true }
     override var prefersHomeIndicatorAutoHidden: Bool { return true }
@@ -53,11 +53,21 @@ class ViewController: UIViewController, WKNavigationDelegate {
                 overflow: hidden !important; background: #000 !important;
                 touch-action: none !important; user-select: none !important;
             }
-            canvas, #game, iframe {
+            /* Itago ang Facebook widget, social links, at itch.io bar */
+            iframe[src*="facebook"], .fb-page, .fb_iframe_widget,
+            a[href*="itch.io"], footer, .footer, header, nav {
+                display: none !important;
+                visibility: hidden !important;
+                opacity: 0 !important;
+                pointer-events: none !important;
+            }
+            /* Tanging ang Game Canvas lang ang i-full screen */
+            canvas {
                 width: 100vw !important; height: 100vh !important;
                 max-width: 100vw !important; max-height: 100vh !important;
                 object-fit: fill !important; position: fixed !important;
                 top: 0 !important; left: 0 !important;
+                z-index: 1 !important;
             }
             #hh-gamepad { position: fixed; inset: 0; pointer-events: none; z-index: 999999; font-family: sans-serif; }
             .hh-btn {
@@ -137,7 +147,6 @@ class ViewController: UIViewController, WKNavigationDelegate {
             }, { passive: false });
         }
 
-        // Nagpapadala ng parehong Arrow Keys at WASD para sigurado ang galaw
         bindDualButton('btn-up',    [{key: 'ArrowUp', code: 'ArrowUp', keyCode: 38}, {key: 'w', code: 'KeyW', keyCode: 87}]);
         bindDualButton('btn-down',  [{key: 'ArrowDown', code: 'ArrowDown', keyCode: 40}, {key: 's', code: 'KeyS', keyCode: 83}]);
         bindDualButton('btn-left',  [{key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37}, {key: 'a', code: 'KeyA', keyCode: 65}]);
