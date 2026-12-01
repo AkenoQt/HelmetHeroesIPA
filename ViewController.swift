@@ -44,11 +44,14 @@ class ViewController: UIViewController, WKNavigationDelegate {
                 document.head.appendChild(meta);
             }
             meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
-
             if (!document.getElementById('hh-main-css')) {
                 var s = document.createElement('style');
                 s.id = 'hh-main-css';
-                s.textContent = 'html, body { margin: 0 !important; padding: 0 !important; width: 100vw !important; height: 100vh !important; overflow: hidden !important; background: #000 !important; touch-action: none !important; user-select: none !important; } iframe[src*="facebook"], .fb-page, .fb_iframe_widget, footer, .footer, header, nav, .itchio_bar { display: none !important; } iframe:not([src*="facebook"]) { width: 100vw !important; height: calc(100vh + 36px) !important; max-width: 100vw !important; max-height: none !important; position: fixed !important; top: 0 !important; left: 0 !important; border: none !important; z-index: 1 !important; }';
+                s.textContent = [
+                    'html, body { margin:0!important; padding:0!important; width:100vw!important; height:100vh!important; overflow:hidden!important; background:#000!important; touch-action:none!important; user-select:none!important; }',
+                    'iframe[src*="facebook"], .fb-page, .fb_iframe_widget, footer, .footer, header, nav, .itchio_bar { display:none!important; }',
+                    'iframe:not([src*="facebook"]) { width:100vw!important; height:calc(100vh + 36px)!important; max-width:100vw!important; max-height:none!important; position:fixed!important; top:0!important; left:0!important; border:none!important; z-index:1!important; }'
+                ].join(' ');
                 document.head.appendChild(s);
             }
         }
@@ -68,12 +71,36 @@ class ViewController: UIViewController, WKNavigationDelegate {
             if (document.getElementById('hh-gamepad')) return;
 
             var style = document.createElement('style');
-            style.textContent = 'html, body { margin: 0 !important; padding: 0 !important; width: 100vw !important; height: 100vh !important; overflow: hidden !important; background: #000 !important; touch-action: none !important; user-select: none !important; } .footer, .itchio_bar, a[href*="itch.io"], button[title*="Fullscreen"] { display: none !important; } canvas { width: 100vw !important; height: 100vh !important; max-width: 100vw !important; max-height: 100vh !important; object-fit: fill !important; position: fixed !important; top: 0 !important; left: 0 !important; } #hh-gamepad { position: fixed; inset: 0; pointer-events: none; z-index: 999999; font-family: sans-serif; } #joy-base { pointer-events: auto; position: fixed; left: 35px; bottom: 35px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255,255,255,0.16); border: 2px solid rgba(255,255,255,0.4); touch-action: none; } #joy-stick { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,0.55); border: 2px solid rgba(255,255,255,0.85); pointer-events: none; } .hh-btn { pointer-events: auto; position: fixed; background: rgba(255,255,255,0.24); border: 2px solid rgba(255,255,255,0.5); color: white; font-weight: bold; font-size: 13px; display: flex; align-items: center; justify-content: center; border-radius: 50%; touch-action: none; } .hh-btn:active, .hh-btn.active { background: rgba(255,255,255,0.6); transform: scale(0.93); } #btn-atk { width: 68px; height: 68px; right: 24px; bottom: 28px; background: rgba(255,80,80,0.38); } #btn-jump { width: 58px; height: 58px; right: 28px; bottom: 112px; background: rgba(80,180,255,0.35); font-size: 12px; } #btn-sp1 { width: 50px; height: 50px; right: 106px; bottom: 32px; } #btn-sp2 { width: 50px; height: 50px; right: 100px; bottom: 96px; } #btn-sp3 { width: 48px; height: 48px; right: 162px; bottom: 52px; } #btn-pick { width: 42px; height: 42px; right: 98px; bottom: 158px; font-size: 11px; } #btn-toggle { pointer-events: auto; position: fixed; top: 45px; right: 16px; width: 36px; height: 36px; border-radius: 10px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.4); color: white; font-size: 14px; font-weight: bold; display: flex; align-items: center; justify-content: center; z-index: 1000000; }';
+            style.textContent = [
+                'html, body { margin:0!important; padding:0!important; width:100vw!important; height:100vh!important; overflow:hidden!important; background:#000!important; touch-action:none!important; user-select:none!important; }',
+                '.footer, .itchio_bar, a[href*="itch.io"], button[title*="Fullscreen"] { display:none!important; }',
+                'canvas { width:100vw!important; height:100vh!important; max-width:100vw!important; max-height:100vh!important; object-fit:fill!important; position:fixed!important; top:0!important; left:0!important; }',
+                '#hh-gamepad { position:fixed; inset:0; pointer-events:none; z-index:999999; font-family:sans-serif; }',
+                '#joy-base { pointer-events:auto; position:fixed; left:35px; bottom:35px; width:120px; height:120px; border-radius:50%; background:rgba(255,255,255,0.16); border:2px solid rgba(255,255,255,0.4); touch-action:none; }',
+                '#joy-stick { position:absolute; left:35px; top:35px; width:50px; height:50px; border-radius:50%; background:rgba(255,255,255,0.55); border:2px solid rgba(255,255,255,0.85); pointer-events:none; }',
+                '.hh-btn { pointer-events:auto; position:fixed; background:rgba(255,255,255,0.24); border:2px solid rgba(255,255,255,0.5); color:white; font-weight:bold; font-size:13px; display:flex; align-items:center; justify-content:center; border-radius:50%; touch-action:none; }',
+                '.hh-btn:active, .hh-btn.active { background:rgba(255,255,255,0.6); transform:scale(0.93); }',
+                '#btn-atk { width:68px; height:68px; right:24px; bottom:28px; background:rgba(255,80,80,0.38); }',
+                '#btn-jump { width:58px; height:58px; right:28px; bottom:112px; background:rgba(80,180,255,0.35); font-size:12px; }',
+                '#btn-sp1 { width:50px; height:50px; right:106px; bottom:32px; }',
+                '#btn-sp2 { width:50px; height:50px; right:100px; bottom:96px; }',
+                '#btn-sp3 { width:48px; height:48px; right:162px; bottom:52px; }',
+                '#btn-pick { width:42px; height:42px; right:98px; bottom:158px; font-size:11px; }',
+                '#btn-toggle { pointer-events:auto; position:fixed; top:45px; right:16px; width:36px; height:36px; border-radius:10px; background:rgba(0,0,0,0.55); border:1px solid rgba(255,255,255,0.4); color:white; font-size:14px; font-weight:bold; display:flex; align-items:center; justify-content:center; z-index:1000000; }'
+            ].join(' ');
             document.head.appendChild(style);
 
             var pad = document.createElement('div');
             pad.id = 'hh-gamepad';
-            pad.innerHTML = '<div id="joy-base"><div id="joy-stick"></div></div><div id="btn-atk" class="hh-btn">ATK</div><div id="btn-jump" class="hh-btn">JUMP</div><div id="btn-sp1" class="hh-btn">SP1</div><div id="btn-sp2" class="hh-btn">SP2</div><div id="btn-sp3" class="hh-btn">SP3</div><div id="btn-pick" class="hh-btn">PICK</div>';
+            pad.innerHTML = [
+                '<div id="joy-base"><div id="joy-stick"></div></div>',
+                '<div id="btn-atk" class="hh-btn">ATK</div>',
+                '<div id="btn-jump" class="hh-btn">JUMP</div>',
+                '<div id="btn-sp1" class="hh-btn">SP1</div>',
+                '<div id="btn-sp2" class="hh-btn">SP2</div>',
+                '<div id="btn-sp3" class="hh-btn">SP3</div>',
+                '<div id="btn-pick" class="hh-btn">PICK</div>'
+            ].join('');
             document.body.appendChild(pad);
 
             var toggle = document.createElement('div');
@@ -124,18 +151,17 @@ class ViewController: UIViewController, WKNavigationDelegate {
                     dy = (dy / dist) * maxD;
                 }
                 joyStick.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
-
-                setDir('left',  dx < -14, [{key: 'a', code: 'KeyA', keyCode: 65}, {key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37}]);
-                setDir('right', dx >  14, [{key: 'd', code: 'KeyD', keyCode: 68}, {key: 'ArrowRight', code: 'ArrowRight', keyCode: 39}]);
-                setDir('down',  dy >  24, [{key: 's', code: 'KeyS', keyCode: 83}, {key: 'ArrowDown', code: 'ArrowDown', keyCode: 40}]);
+                setDir('left', dx < -14, [{key: 'a', code: 'KeyA', keyCode: 65}, {key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37}]);
+                setDir('right', dx > 14, [{key: 'd', code: 'KeyD', keyCode: 68}, {key: 'ArrowRight', code: 'ArrowRight', keyCode: 39}]);
+                setDir('down', dy > 24, [{key: 's', code: 'KeyS', keyCode: 83}, {key: 'ArrowDown', code: 'ArrowDown', keyCode: 40}]);
             }
 
             function resetJoy() {
                 joyTouchId = null;
                 joyStick.style.transform = 'translate(0px, 0px)';
-                setDir('left',  false, [{key: 'a', code: 'KeyA', keyCode: 65}, {key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37}]);
+                setDir('left', false, [{key: 'a', code: 'KeyA', keyCode: 65}, {key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37}]);
                 setDir('right', false, [{key: 'd', code: 'KeyD', keyCode: 68}, {key: 'ArrowRight', code: 'ArrowRight', keyCode: 39}]);
-                setDir('down',  false, [{key: 's', code: 'KeyS', keyCode: 83}, {key: 'ArrowDown', code: 'ArrowDown', keyCode: 40}]);
+                setDir('down', false, [{key: 's', code: 'KeyS', keyCode: 83}, {key: 'ArrowDown', code: 'ArrowDown', keyCode: 40}]);
             }
 
             joyBase.addEventListener('touchstart', function(e) {
@@ -151,13 +177,3 @@ class ViewController: UIViewController, WKNavigationDelegate {
                 e.preventDefault();
                 for (var i = 0; i < e.changedTouches.length; i++) {
                     var t = e.changedTouches.item(i);
-                    if (t && t.identifier === joyTouchId) moveJoy(t.clientX, t.clientY);
-                }
-            }, { passive: false });
-
-            joyBase.addEventListener('touchend', function(e) {
-                for (var i = 0; i < e.changedTouches.length; i++) {
-                    var t = e.changedTouches.item(i);
-                    if (t && t.identifier === joyTouchId) resetJoy();
-                }
-            }, { passive: false });
