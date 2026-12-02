@@ -1,7 +1,7 @@
 import UIKit
 import WebKit
 
-class ViewController: UIViewController, WKNavigationDelegate {
+class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate {
     var webView: WKWebView!
     let gameURL = "https://helmet-heroes.com"
 
@@ -12,8 +12,10 @@ class ViewController: UIViewController, WKNavigationDelegate {
         super.viewDidLoad()
         view.backgroundColor = .black
         let cfg = WKWebViewConfiguration()
+        cfg.websiteDataStore = .default()
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
+        cfg.preferences.javaScriptCanOpenWindowsAutomatically = true
         cfg.userContentController.addUserScript(WKUserScript(source: buildJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
         webView = WKWebView(frame: view.bounds, configuration: cfg)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -22,8 +24,16 @@ class ViewController: UIViewController, WKNavigationDelegate {
         webView.scrollView.bounces = false
         webView.backgroundColor = .black
         webView.navigationDelegate = self
+        webView.uiDelegate = self
         view.addSubview(webView)
         if let u = URL(string: gameURL) { webView.load(URLRequest(url: u)) }
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if navigationAction.targetFrame == nil {
+            webView.load(navigationAction.request)
+        }
+        return nil
     }
 
     func buildJS() -> String {
