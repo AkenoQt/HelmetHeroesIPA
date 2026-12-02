@@ -33,7 +33,7 @@ class ViewController: UIViewController, WKNavigationDelegate {
 
         var c2 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;}"
         c2 += ".footer,.itchio_bar,a[href*=itch],button[title*=Fullscreen]{display:none!important;}"
-        c2 += "canvas{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;touch-action:none!important;}"
+        c2 += "canvas{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;}"
         c2 += "#hh-pad{position:fixed;inset:0;pointer-events:none;z-index:999999;font-family:sans-serif;}"
         c2 += "#joy-b{pointer-events:auto;position:fixed;left:36px;bottom:34px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,0.18);border:2px solid rgba(255,255,255,0.45);touch-action:none;}"
         c2 += "#joy-k{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,0.62);border:2px solid #fff;pointer-events:none;}"
@@ -56,9 +56,8 @@ class ViewController: UIViewController, WKNavigationDelegate {
         js += "function startPad(){var c=document.querySelector('canvas');if(!c){setTimeout(startPad,500);return;}if(document.getElementById('hh-pad'))return;"
         js += "var s=document.createElement('style');s.textContent='\(c2)';document.head.appendChild(s);"
         js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
-        js += "c.addEventListener('touchstart',function(e){if(e.changedTouches.length>0){e.preventDefault();var x=e.changedTouches[0].clientX,y=e.changedTouches[0].clientY;fm('mousemove',x,y);fm('mousedown',x,y);}},{passive:false});"
-        js += "c.addEventListener('touchmove',function(e){if(e.changedTouches.length>0){e.preventDefault();fm('mousemove',e.changedTouches[0].clientX,e.changedTouches[0].clientY);}},{passive:false});"
-        js += "c.addEventListener('touchend',function(e){if(e.changedTouches.length>0){e.preventDefault();var x=e.changedTouches[0].clientX,y=e.changedTouches[0].clientY;fm('mouseup',x,y);fm('click',x,y);}},{passive:false});"
+        js += "c.addEventListener('touchstart',function(e){if(e.changedTouches.length>0){var x=e.changedTouches[0].clientX,y=e.changedTouches[0].clientY;fm('mousemove',x,y);fm('mousedown',x,y);}},{passive:true});"
+        js += "c.addEventListener('touchend',function(e){if(e.changedTouches.length>0){var x=e.changedTouches[0].clientX,y=e.changedTouches[0].clientY;fm('mouseup',x,y);fm('click',x,y);}},{passive:true});"
         js += "var p=document.createElement('div');p.id='hh-pad';p.innerHTML='\(h)';document.body.appendChild(p);"
         js += "var tog=document.createElement('div');tog.id='b-tog';tog.textContent='PAD';var vis=true;tog.addEventListener('touchstart',function(e){e.preventDefault();vis=!vis;p.style.display=vis?'block':'none';tog.style.opacity=vis?'1':'0.45';},{passive:false});document.body.appendChild(tog);"
         js += "function key(k,cd,kc,tp){c.focus();var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,which:kc,bubbles:true,cancelable:true});c.dispatchEvent(ev);document.dispatchEvent(ev);window.dispatchEvent(ev);}"
@@ -80,5 +79,5 @@ class ViewController: UIViewController, WKNavigationDelegate {
         js += "if(cht){cht.addEventListener('touchstart',function(e){e.preventDefault();if(cb.style.display==='flex'){cb.style.display='none';ci.blur();c.focus();}else{cb.style.display='flex';ci.focus();}},{passive:false});}"
         js += "}startPad();})();"
         return js
-        } 
+        }
         }
