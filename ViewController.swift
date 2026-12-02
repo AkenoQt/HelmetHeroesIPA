@@ -23,6 +23,8 @@ class ViewController: UIViewController, WKNavigationDelegate {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.isScrollEnabled = false
         webView.scrollView.bounces = false
+        webView.scrollView.minimumZoomScale = 1.0
+        webView.scrollView.maximumZoomScale = 1.0
         webView.isOpaque = true
         webView.backgroundColor = .black
         webView.navigationDelegate = self
@@ -33,12 +35,12 @@ class ViewController: UIViewController, WKNavigationDelegate {
     func buildJS() -> String {
         var c1 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;}"
         c1 += "iframe[src*=facebook],.fb-page,.fb_iframe_widget,footer,.footer,header,nav,.itchio_bar{display:none!important;}"
-        c1 += "iframe:not([src*=facebook]){width:100vw!important;height:calc(100vh + 36px)!important;max-width:100vw!important;max-height:none!important;position:fixed!important;top:0!important;left:0!important;border:none!important;z-index:1!important;transform:translate3d(0,0,0);}"
+        c1 += "iframe:not([src*=facebook]){width:100vw!important;height:calc(100vh + 48px)!important;max-width:100vw!important;max-height:none!important;position:fixed!important;top:0!important;left:0!important;border:none!important;z-index:1!important;}"
 
         var c2 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;}"
-        c2 += ".footer,.itchio_bar,a[href*=itch],button[title*=Fullscreen]{display:none!important;}"
+        c2 += ".footer,.itchio_bar,a[href*=itch],button[title*=Fullscreen],div[class*=footer]{display:none!important;}"
         c2 += "canvas{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;transform:translate3d(0,0,0);will-change:transform;image-rendering:optimizeSpeed;}"
-        c2 += "#hh-pad{position:fixed;inset:0;pointer-events:none;z-index:999999;font-family:sans-serif;transform:translate3d(0,0,0);}"
+        c2 += "#hh-pad{position:fixed;inset:0;pointer-events:none;z-index:999999;font-family:sans-serif;}"
         c2 += "#joy-b{pointer-events:auto;position:fixed;left:36px;bottom:34px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,0.18);border:2px solid rgba(255,255,255,0.45);touch-action:none;}"
         c2 += "#joy-k{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,0.62);border:2px solid #fff;pointer-events:none;will-change:transform;}"
         c2 += ".hb{pointer-events:auto;position:fixed;background:rgba(255,255,255,0.24);border:2px solid rgba(255,255,255,0.52);color:#fff;font-weight:bold;font-size:14px;display:flex;align-items:center;justify-content:center;border-radius:50%;touch-action:none;}"
@@ -55,9 +57,10 @@ class ViewController: UIViewController, WKNavigationDelegate {
         var h = "<div id=joy-b><div id=joy-k></div></div><div id=b-hp class=hb>HP</div><div id=b-pet class=hb>PET</div><div id=b-swp class=hb>SWAP</div><div id=b-cht class=hb>CHAT</div>"
         h += "<div id=b-atk class=hb>ATK</div><div id=b-jmp class=hb>JUMP</div><div id=b-1 class=hb>1</div><div id=b-2 class=hb>2</div><div id=b-3 class=hb>3</div><div id=b-pk class=hb>PICK</div><div id=b-tlk class=hb>TALK</div>"
 
-        var js = "(function(){function fixMain(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='\(c1)';document.head.appendChild(s);}}"
-        js += "if(window.self===window.top){fixMain();return;}"
+        var js = "(function(){function fixMain(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1.0,minimum-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover';if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='\(c1)';document.head.appendChild(s);}window.scrollTo(0,0);}"
+        js += "if(window.self===window.top){fixMain();setInterval(fixMain,800);return;}"
         js += "function startPad(){var c=document.querySelector('canvas');if(!c){setTimeout(startPad,400);return;}if(document.getElementById('hh-pad'))return;"
+        js += "var m2=document.querySelector('meta[name=viewport]');if(!m2){m2=document.createElement('meta');m2.name='viewport';document.head.appendChild(m2);}m2.content='width=device-width,initial-scale=1.0,minimum-scale=1.0,maximum-scale=1.0,user-scalable=no';"
         js += "var s=document.createElement('style');s.textContent='\(c2)';document.head.appendChild(s);"
         js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));}"
         js += "c.addEventListener('touchstart',function(e){if(e.changedTouches.length>0){var x=e.changedTouches[0].clientX,y=e.changedTouches[0].clientY;fm('mousemove',x,y);setTimeout(function(){fm('mousedown',x,y);setTimeout(function(){fm('mouseup',x,y);fm('click',x,y);},35);},35);}},{passive:true});"
@@ -74,8 +77,8 @@ class ViewController: UIViewController, WKNavigationDelegate {
         js += "jb.addEventListener('touchcancel',stp);"
         js += "function btn(id,k,cd,kc){var el=document.getElementById(id);if(!el)return;el.addEventListener('touchstart',function(e){e.preventDefault();el.classList.add('on');key(k,cd,kc,'keydown');},{passive:false});el.addEventListener('touchend',function(e){e.preventDefault();el.classList.remove('on');key(k,cd,kc,'keyup');},{passive:false});}"
         js += "btn('b-atk',' ','Space',32);btn('b-jmp','w','KeyW',87);btn('b-1','n','KeyN',78);btn('b-2','m','KeyM',77);btn('b-3','b','KeyB',66);"
-        js += "btn('b-pk','e','KeyE',69);btn('b-tlk','v','KeyV',86);btn('b-hp',',','Comma',188);btn('b-pet','.','Period',190);btn('b-swp','q','KeyQ',81);"
-        js += "var cb=document.createElement('div');cb.id='hh-cb';cb.innerHTML='<input id=hh-ci type=text placeholder=Type_message...>';document.body.appendChild(cb);"
+js += "btn('b-pk','e','KeyE',69);btn('b-tlk','v','KeyV',86);btn('b-hp',',','Comma',188);btn('b-pet','.','Period',190);btn('b-swp','q','KeyQ',81);"
+js += "var cb=document.createElement('div');cb.id='hh-cb';cb.innerHTML='';document.body.appendChild(cb);"
 js += "var ci=document.getElementById('hh-ci'),cht=document.getElementById('b-cht');"
 js += "function sendChat(){var txt=ci.value;cb.style.display='none';ci.blur();window.scrollTo(0,0);c.focus();if(!txt)return;key('Enter','Enter',13,'keydown');key('Enter','Enter',13,'keyup');setTimeout(function(){for(var i=0;i<txt.length;i++){var ch=txt[i],kc=ch.toUpperCase().charCodeAt(0);key(ch,'',kc,'keydown');key(ch,'',kc,'keypress');key(ch,'',kc,'keyup');}setTimeout(function(){key('Enter','Enter',13,'keydown');key('Enter','Enter',13,'keyup');c.focus();},60);},80);ci.value='';}"
 js += "ci.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();sendChat();}});"
