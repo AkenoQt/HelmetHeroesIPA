@@ -41,7 +41,7 @@ class ViewController: UIViewController, WKNavigationDelegate {
 
         var css2 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;}"
         css2 += ".footer,.itchio_bar,a[href*='itch.io'],button[title*='Fullscreen']{display:none!important;}"
-        css2 += "canvas{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;}"
+        css2 += "canvas{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;touch-action:none!important;}"
         css2 += "#hh-pad{position:fixed;inset:0;pointer-events:none;z-index:999999;font-family:sans-serif;}"
         css2 += "#joy-b{pointer-events:auto;position:fixed;left:36px;bottom:34px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,0.18);border:2px solid rgba(255,255,255,0.45);touch-action:none;}"
         css2 += "#joy-k{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,0.62);border:2px solid #fff;pointer-events:none;}"
@@ -57,8 +57,8 @@ class ViewController: UIViewController, WKNavigationDelegate {
         css2 += "#b-hp{width:46px;height:46px;left:38px;bottom:172px;background:rgba(70,220,100,0.4);font-size:12px;}"
         css2 += "#b-pet{width:46px;height:46px;left:96px;bottom:172px;background:rgba(255,165,50,0.4);font-size:11px;}"
         css2 += "#b-swp{width:46px;height:46px;left:154px;bottom:172px;background:rgba(180,100,255,0.4);font-size:10px;}"
-        css2 += "#b-cht{width:58px;height:30px;top:14px;left:50%;margin-left:-29px;border-radius:14px;background:rgba(0,0,0,0.5);font-size:11px;}"
-        css2 += "#b-tog{pointer-events:auto;position:fixed;top:14px;right:18px;width:54px;height:30px;border-radius:14px;background:rgba(0,0,0,0.6);border:2px solid rgba(255,255,255,0.55);color:#fff;font-weight:bold;font-size:11px;display:flex;align-items:center;justify-content:center;z-index:1000000;touch-action:none;}"
+        css2 += "#b-cht{width:54px;height:28px;top:12px;left:calc(50% + 8px);border-radius:14px;background:rgba(0,0,0,0.55);font-size:11px;}"
+        css2 += "#b-tog{pointer-events:auto;position:fixed;top:12px;left:calc(50% - 62px);width:54px;height:28px;border-radius:14px;background:rgba(0,0,0,0.65);border:2px solid rgba(255,255,255,0.55);color:#fff;font-weight:bold;font-size:11px;display:flex;align-items:center;justify-content:center;z-index:1000000;touch-action:none;}"
 
         var html = "<div id='joy-b'><div id='joy-k'></div></div>"
         html += "<div id='b-hp' class='hb'>HP</div><div id='b-pet' class='hb'>PET</div><div id='b-swp' class='hb'>SWAP</div><div id='b-cht' class='hb'>CHAT</div>"
@@ -72,7 +72,9 @@ class ViewController: UIViewController, WKNavigationDelegate {
         js += "function startPad(){var c=document.querySelector('canvas');if(!c){setTimeout(startPad,500);return;}if(document.getElementById('hh-pad'))return;"
         js += "var s=document.createElement('style');s.textContent=\"\(css2)\";document.head.appendChild(s);"
         js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
-        js += "c.addEventListener('touchstart',function(e){if(e.changedTouches.length>0){var x=e.changedTouches[0].clientX,y=e.changedTouches[0].clientY;fm('mousemove',x,y);setTimeout(function(){fm('mousedown',x,y);setTimeout(function(){fm('mouseup',x,y);fm('click',x,y);},40);},40);}},{passive:true});"
+        js += "function tapAt(x,y){fm('mousemove',x,y);setTimeout(function(){fm('mousedown',x,y);setTimeout(function(){fm('mouseup',x,y);fm('click',x,y);},80);},50);}"
+        js += "c.addEventListener('touchstart',function(e){if(e.changedTouches.length>0){e.preventDefault();tapAt(e.changedTouches[0].clientX,e.changedTouches[0].clientY);}},{passive:false});"
+        js += "c.addEventListener('touchmove',function(e){if(e.changedTouches.length>0){e.preventDefault();fm('mousemove',e.changedTouches[0].clientX,e.changedTouches[0].clientY);}},{passive:false});"
         js += "var p=document.createElement('div');p.id='hh-pad';p.innerHTML=\"\(html)\";document.body.appendChild(p);"
         js += "var tog=document.createElement('div');tog.id='b-tog';tog.textContent='PAD';var vis=true;tog.addEventListener('touchstart',function(e){e.preventDefault();vis=!vis;p.style.display=vis?'block':'none';tog.style.opacity=vis?'1':'0.45';},{passive:false});document.body.appendChild(tog);"
         js += "function key(k,cd,kc,tp){c.focus();var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,which:kc,bubbles:true,cancelable:true});c.dispatchEvent(ev);document.dispatchEvent(ev);window.dispatchEvent(ev);}"
@@ -86,8 +88,4 @@ class ViewController: UIViewController, WKNavigationDelegate {
         js += "jb.addEventListener('touchcancel',stp);"
         js += "function btn(id,k,cd,kc){var el=document.getElementById(id);if(!el)return;el.addEventListener('touchstart',function(e){e.preventDefault();el.classList.add('on');key(k,cd,kc,'keydown');},{passive:false});el.addEventListener('touchend',function(e){e.preventDefault();el.classList.remove('on');key(k,cd,kc,'keyup');},{passive:false});}"
         js += "btn('b-atk',' ','Space',32);btn('b-jmp','w','KeyW',87);btn('b-1','n','KeyN',78);btn('b-2','m','KeyM',77);btn('b-3','b','KeyB',66);"
-        js += "btn('b-pk','e','KeyE',69);btn('b-tlk','v','KeyV',86);btn('b-hp',',','Comma',188);btn('b-pet','.','Period',190);btn('b-swp','q','KeyQ',81);btn('b-cht','Enter','Enter',13);"
-        js += "}startPad();})();"
-        return js
-    }
-}
+        js += "btn('b-pk','e','KeyE',69);btn('b-tlk','v','KeyV',86);btn('b-hp',',','Comma',188);btn('b-pet','.','Period',190);btn('b-swp','q','KeyQ',81);"
