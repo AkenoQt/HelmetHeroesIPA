@@ -89,3 +89,8 @@ class ViewController: UIViewController, WKNavigationDelegate {
         js += "function btn(id,k,cd,kc){var el=document.getElementById(id);if(!el)return;el.addEventListener('touchstart',function(e){e.preventDefault();el.classList.add('on');key(k,cd,kc,'keydown');},{passive:false});el.addEventListener('touchend',function(e){e.preventDefault();el.classList.remove('on');key(k,cd,kc,'keyup');},{passive:false});}"
         js += "btn('b-atk',' ','Space',32);btn('b-jmp','w','KeyW',87);btn('b-1','n','KeyN',78);btn('b-2','m','KeyM',77);btn('b-3','b','KeyB',66);"
         js += "btn('b-pk','e','KeyE',69);btn('b-tlk','v','KeyV',86);btn('b-hp',',','Comma',188);btn('b-pet','.','Period',190);btn('b-swp','q','KeyQ',81);"
+        js += "var cht=document.getElementById('b-cht');if(cht){cht.addEventListener('touchstart',function(e){e.preventDefault();cht.classList.add('on');tapAt(window.innerWidth0.14,window.innerHeight0.96);setTimeout(function(){key('Enter','Enter',13,'keydown');setTimeout(function(){key('Enter','Enter',13,'keyup');},50);},140);},{passive:false});cht.addEventListener('touchend',function(e){e.preventDefault();cht.classList.remove('on');},{passive:false});}"
+        js += "}startPad();})();"
+        return js
+}
+}
