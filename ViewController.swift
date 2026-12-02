@@ -16,6 +16,7 @@ class ViewController: UIViewController, WKNavigationDelegate {
         cfg.mediaTypesRequiringUserActionForPlayback = []
         cfg.userContentController.addUserScript(WKUserScript(source: buildJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
         webView = WKWebView(frame: view.bounds, configuration: cfg)
+        webView.customUserAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.isScrollEnabled = false
@@ -56,8 +57,7 @@ class ViewController: UIViewController, WKNavigationDelegate {
         js += "function startPad(){var c=document.querySelector('canvas');if(!c){setTimeout(startPad,500);return;}if(document.getElementById('hh-pad'))return;"
         js += "var s=document.createElement('style');s.textContent='\(c2)';document.head.appendChild(s);"
         js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
-        js += "c.addEventListener('touchstart',function(e){if(e.changedTouches.length>0){var x=e.changedTouches[0].clientX,y=e.changedTouches[0].clientY;fm('mousemove',x,y);fm('mousedown',x,y);}},{passive:true});"
-        js += "c.addEventListener('touchend',function(e){if(e.changedTouches.length>0){var x=e.changedTouches[0].clientX,y=e.changedTouches[0].clientY;fm('mouseup',x,y);fm('click',x,y);}},{passive:true});"
+        js += "c.addEventListener('touchstart',function(e){if(e.changedTouches.length>0){var x=e.changedTouches[0].clientX,y=e.changedTouches[0].clientY;fm('mousemove',x,y);setTimeout(function(){fm('mousedown',x,y);setTimeout(function(){fm('mouseup',x,y);fm('click',x,y);},40);},40);}},{passive:true});"
         js += "var p=document.createElement('div');p.id='hh-pad';p.innerHTML='\(h)';document.body.appendChild(p);"
         js += "var tog=document.createElement('div');tog.id='b-tog';tog.textContent='PAD';var vis=true;tog.addEventListener('touchstart',function(e){e.preventDefault();vis=!vis;p.style.display=vis?'block':'none';tog.style.opacity=vis?'1':'0.45';},{passive:false});document.body.appendChild(tog);"
         js += "function key(k,cd,kc,tp){c.focus();var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,which:kc,bubbles:true,cancelable:true});c.dispatchEvent(ev);document.dispatchEvent(ev);window.dispatchEvent(ev);}"
