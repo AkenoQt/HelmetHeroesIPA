@@ -6,12 +6,13 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     let gameURL = "https://helmet-heroes.com"
 
     var padView: UIView!
-    var joyBase: UIView!
+    var joyBase: JoystickControl!
     var joyKnob: UIView!
     var menuView: UIView!
     var chatBar: UIView!
     var chatField: UITextField!
 
+    var btnRun: UIButton!
     var btnEdit: UIButton!
     var btnMode: UIButton!
     var btnJoyJump: UIButton!
@@ -25,12 +26,14 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var customOrigins: [String: CGPoint] = [:]
 
     var isDpad = true
+    var autoRun = false
     var joyJump = true
     var joyDrop = true
     var isEditingLayout = false
     var padVisible = true
     var sideOffset: CGFloat = 0
     var joyStates: [String: Bool] = ["w": false, "a": false, "s": false, "d": false]
+    var lastDirTime: [String: TimeInterval] = ["a": 0, "d": 0]
     var didSetupUI = false
 
     override var prefersStatusBarHidden: Bool { return true }
@@ -84,6 +87,7 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         js += "function fk(k,cd,kc,tp){var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,which:kc,bubbles:true,cancelable:true});c.dispatchEvent(ev);document.dispatchEvent(ev);window.dispatchEvent(ev);}"
         js += "window.addEventListener('message',function(e){var d=e.data;if(!d||!d.hh)return;"
         js += "if(d.hh==='key'){if(d.tp==='keydown')c.focus();fk(d.k,d.cd,d.kc,d.tp);}"
+        js += "if(d.hh==='run'){c.focus();fk(d.k,d.cd,d.kc,'keydown');setTimeout(function(){fk(d.k,d.cd,d.kc,'keyup');setTimeout(function(){fk(d.k,d.cd,d.kc,'keydown');},35);},35);}"
         js += "if(d.hh==='chat'&&d.msg){var r=c.getBoundingClientRect(),cx=r.left+r.width*0.18,cy=r.top+r.height*0.955;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);setTimeout(function(){var gi=document.querySelector('input,textarea');var tgt=gi||c;tgt.focus();if(gi)gi.value=d.msg;for(var i=0;i<d.msg.length;i++){var ch=d.msg[i],cc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),cc,'keydown');fk(ch,'Key'+ch.toUpperCase(),cc,'keypress');fk(ch,'Key'+ch.toUpperCase(),cc,'keyup');}try{document.execCommand('insertText',false,d.msg);}catch(err){}tgt.dispatchEvent(new InputEvent('input',{data:d.msg,inputType:'insertText',bubbles:true}));setTimeout(function(){fk('Enter','Enter',13,'keydown');fk('Enter','Enter',13,'keypress');fk('Enter','Enter',13,'keyup');c.focus();},120);},180);}"
         js += "});}}"
         js += "fixCanvas();})();"
@@ -102,6 +106,19 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
             "cd": code,
             "kc": keyCode,
             "tp": isDown ? "keydown" : "keyup"
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
+           let json = String(data: data, encoding: .utf8) {
+            postToAllFrames(jsonPayload: json)
+        }
+    }
+
+    func sendGameRun(key: String, code: String, keyCode: Int) {
+        let dict: [String: Any] = [
+            "hh": "run",
+            "k": key,
+            "cd": code,
+            "kc": keyCode
         ]
         if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
            let json = String(data: data, encoding: .utf8) {
@@ -132,16 +149,15 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
             ("jmp", "JUMP", CGRect(x: w - 92, y: h - 208, width: 62, height: 62), UIColor(red: 0.25, green: 0.65, blue: 0.95, alpha: 0.48), true, false, "w", "KeyW", 87),
             ("b1", "1", CGRect(x: w - 164, y: h - 112, width: 52, height: 52), UIColor(white: 0.12, alpha: 0.52), true, false, "n", "KeyN", 78),
             ("b2", "2", CGRect(x: w - 156, y: h - 178, width: 52, height: 52), UIColor(white: 0.12, alpha: 0.52), true, false, "m", "KeyM", 77),
-            ("b3", "3", CGRect(x: w - 218, y: h - 132, width: 50, height: 50), UIColor(white: 0.12, alpha: 0.52), true, false, "b", "KeyB", 66),
-            ("loot", "LOOT", CGRect(x: w - 148, y: h - 236, width: 46, height: 46), UIColor(white: 0.12, alpha: 0.52), true, false, "e", "KeyE", 69),
-            ("talk", "TALK", CGRect(x: w - 202, y: h - 196, width: 46, height: 46), UIColor(red: 0.9, green: 0.78, blue: 0.2, alpha: 0.48), true, false, "f", "KeyF", 70)
-        ]
-
-        for sp in specs {
-            let btn = GamePadButton(frame: sp.rect)
-            btn.setTitle(sp.title, for: .normal)
-            btn.setTitleColor(.white, for: .normal)
-            btn.titleLabel?.font = UIFont.boldSystemFont(ofSize: sp.title.count > 2 ? 11 : 14)
+("b3", "3", CGRect(x: w - 218, y: h - 132, width: 50, height: 50), UIColor(white: 0.12, alpha: 0.52), true, false, "b", "KeyB", 66),
+("loot", "LOOT", CGRect(x: w - 148, y: h - 236, width: 46, height: 46), UIColor(white: 0.12, alpha: 0.52), true, false, "e", "KeyE", 69),
+("talk", "TALK", CGRect(x: w - 202, y: h - 196, width: 46, height: 46), UIColor(red: 0.9, green: 0.78, blue: 0.2, alpha: 0.48), true, false, "f", "KeyF", 70)
+]
+for sp in specs {
+let btn = GamePadButton(frame: sp.rect)
+btn.setTitle(sp.title, for: .normal)
+btn.setTitleColor(.white, for: .normal)
+btn.titleLabel?.font = UIFont.boldSystemFont(ofSize: sp.title.count > 2 ? 11 : 14)
 btn.backgroundColor = sp.bg
 btn.layer.cornerRadius = sp.round ? sp.rect.width / 2 : 14
 btn.layer.borderWidth = 2
@@ -159,16 +175,36 @@ allControls[sp.id] = btn
 defaultFrames[sp.id] = sp.rect
 if sp.isDp { dpadButtons.append(btn) }
 }
+let runRect = CGRect(x: w - 92, y: h - 266, width: 54, height: 44)
+btnRun = UIButton(frame: runRect)
+btnRun.setTitle("RUN", for: .normal)
+btnRun.setTitleColor(.white, for: .normal)
+btnRun.titleLabel?.font = UIFont.boldSystemFont(ofSize: 11)
+btnRun.backgroundColor = UIColor(white: 0.12, alpha: 0.55)
+btnRun.layer.cornerRadius = 22
+btnRun.layer.borderWidth = 2
+btnRun.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
+btnRun.accessibilityIdentifier = "run"
+btnRun.addTarget(self, action: #selector(toggleAutoRun), for: .touchUpInside)
+let rPan = UIPanGestureRecognizer(target: self, action: #selector(handleDrag))
+btnRun.addGestureRecognizer(rPan)
+padView.addSubview(btnRun)
+allControls["run"] = btnRun
+defaultFrames["run"] = runRect
 let jbRect = CGRect(x: 40, y: h - 186, width: 124, height: 124)
-joyBase = UIView(frame: jbRect)
+joyBase = JoystickControl(frame: jbRect)
 joyBase.backgroundColor = UIColor(white: 0.1, alpha: 0.45)
 joyBase.layer.cornerRadius = 62
 joyBase.layer.borderWidth = 2
 joyBase.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
 joyBase.isHidden = true
 joyBase.accessibilityIdentifier = "joy"
-let jPan = UIPanGestureRecognizer(target: self, action: #selector(handleJoyOrDrag))
-joyBase.addGestureRecognizer(jPan)
+joyBase.onUpdate = { [weak self] loc, active in
+self?.updateJoystick(loc: loc, active: active)
+}
+let jDrag = UIPanGestureRecognizer(target: self, action: #selector(handleJoyDragOnly))
+jDrag.cancelsTouchesInView = false
+joyBase.addGestureRecognizer(jDrag)
 padView.addSubview(joyBase)
 allControls["joy"] = joyBase
 defaultFrames["joy"] = jbRect
@@ -191,9 +227,20 @@ view.addSubview(btnChat)
 setupMenu(w: w, h: h)
 setupChatBar(w: w)
 }
+@objc func toggleAutoRun() {
+guard !isEditingLayout else { return }
+autoRun.toggle()
+btnRun.backgroundColor = autoRun ? UIColor(red: 0.95, green: 0.65, blue: 0.1, alpha: 0.85) : UIColor(white: 0.12, alpha: 0.55)
+btnRun.layer.borderColor = autoRun ? UIColor.systemYellow.cgColor : UIColor.white.withAlphaComponent(0.55).cgColor
+btnRun.setTitle(autoRun ? "RUN:ON" : "RUN", for: .normal)
+}
 @objc func btnDown(_ sender: GamePadButton) {
 guard !isEditingLayout else { return }
 sender.alpha = 0.65
+if autoRun && (sender.keyChar == "a" || sender.keyChar == "d") {
+sendGameRun(key: sender.keyChar, code: sender.keyCodeStr, keyCode: sender.keyCodeInt)
+return
+}
 sendGameKey(key: sender.keyChar, code: sender.keyCodeStr, keyCode: sender.keyCodeInt, isDown: true)
 }
 @objc func btnUp(_ sender: GamePadButton) {
@@ -312,8 +359,12 @@ if isEditingLayout { menuView.isHidden = true }
 }
 func updateEditVisuals() {
 btnEdit.setTitle(isEditingLayout ? "Done Moving Buttons" : "Customize Layout", for: .normal)
-for (_, v) in allControls {
+for (id, v) in allControls {
+if id == "run" && autoRun {
+v.layer.borderColor = UIColor.systemYellow.cgColor
+} else {
 v.layer.borderColor = isEditingLayout ? UIColor.systemYellow.cgColor : UIColor.white.withAlphaComponent(0.55).cgColor
+}
 }
 }
 @objc func switchMode() {
@@ -363,14 +414,15 @@ v.center = CGPoint(x: v.center.x + t.x, y: v.center.y + t.y)
 g.setTranslation(.zero, in: padView)
 if let id = v.accessibilityIdentifier { customOrigins[id] = v.frame.origin }
 }
-@objc func handleJoyOrDrag(_ g: UIPanGestureRecognizer) {
+@objc func handleJoyDragOnly(_ g: UIPanGestureRecognizer) {
 if isEditingLayout {
 handleDrag(g)
-return
 }
-let loc = g.location(in: joyBase)
+}
+func updateJoystick(loc: CGPoint, active: Bool) {
+guard !isEditingLayout else { return }
 let center = CGPoint(x: joyBase.bounds.width / 2, y: joyBase.bounds.height / 2)
-if g.state == .began || g.state == .changed {
+if active {
 var dx = loc.x - center.x
 var dy = loc.y - center.y
 let dist = hypot(dx, dy)
@@ -379,8 +431,8 @@ dx = (dx / dist) * 38
 dy = (dy / dist) * 38
 }
 joyKnob.center = CGPoint(x: center.x + dx, y: center.y + dy)
-setJoyDir("a", on: dx < -14, k: "a", cd: "KeyA", kc: 65)
-setJoyDir("d", on: dx > 14, k: "d", cd: "KeyD", kc: 68)
+setJoyDir("a", on: dx < -12, k: "a", cd: "KeyA", kc: 65)
+setJoyDir("d", on: dx > 12, k: "d", cd: "KeyD", kc: 68)
 setJoyDir("w", on: joyJump && dy < -22, k: "w", cd: "KeyW", kc: 87)
 setJoyDir("s", on: joyDrop && dy > 22, k: "s", cd: "KeyS", kc: 83)
 } else {
@@ -394,6 +446,19 @@ setJoyDir("s", on: false, k: "s", cd: "KeyS", kc: 83)
 func setJoyDir(_ id: String, on: Bool, k: String, cd: String, kc: Int) {
 if joyStates[id] == on { return }
 joyStates[id] = on
+if on && (id == "a" || id == "d") {
+if autoRun {
+sendGameRun(key: k, code: cd, keyCode: kc)
+return
+}
+let now = CACurrentMediaTime()
+let prev = lastDirTime[id] ?? 0
+lastDirTime[id] = now
+if now - prev < 0.35 {
+sendGameRun(key: k, code: cd, keyCode: kc)
+return
+}
+}
 sendGameKey(key: k, code: cd, keyCode: kc, isDown: on)
 }
 @objc func toggleChat() {
@@ -434,4 +499,21 @@ class GamePadButton: UIButton {
 var keyChar = ""
 var keyCodeStr = ""
 var keyCodeInt = 0
+}
+class JoystickControl: UIControl {
+var onUpdate: ((CGPoint, Bool) -> Void)?
+override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+onUpdate?(touch.location(in: self), true)
+return true
+}
+override func continueTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+onUpdate?(touch.location(in: self), true)
+return true
+}
+override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
+onUpdate?(.zero, false)
+}
+override func cancelTracking(with event: UIEvent?) {
+onUpdate?(.zero, false)
+}
 }
