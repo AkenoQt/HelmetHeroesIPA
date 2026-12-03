@@ -30,7 +30,7 @@ class ViewController: UIViewController, WKNavigationDelegate {
     func buildJS() -> String {
         var c1 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;}"
         c1 += "iframe[src*=facebook],.fb-page,.fb_iframe_widget,footer,.footer,header,nav,.itchio_bar{display:none!important;}"
-        c1 += "iframe:not([src*=facebook]){width:100vw!important;height:calc(100vh + 36px)!important;max-width:100vw!important;max-height:none!important;position:fixed!important;top:0!important;left:0!important;border:none!important;z-index:1!important;}"
+        c1 += "iframe:not([src*=facebook]){width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;position:fixed!important;top:0!important;left:0!important;border:none!important;z-index:1!important;}"
 
         var c2 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;user-select:none;-webkit-user-select:none;}"
         c2 += ".footer,.itchio_bar,a[href*=itch],button[title*=Fullscreen]{display:none!important;}"
@@ -112,7 +112,7 @@ jb.addEventListener('touchstart',function(e){if(editMode)return;e.preventDefault
 jb.addEventListener('touchmove',function(e){if(editMode)return;e.preventDefault();for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches.item(i);if(t&&t.identifier===tid)mv(t.clientX,t.clientY);}},{passive:false});
 jb.addEventListener('touchend',function(e){for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches.item(i);if(t&&t.identifier===tid)stp();}},{passive:false});
 jb.addEventListener('touchcancel',stp);
-var top=document.createElement('div');top.id='hh-top';top.innerHTML='⚙️ UIPADCHAT';document.body.appendChild(top);
+var topBar=document.createElement('div');topBar.id='hh-top';topBar.innerHTML='⚙️ UIPADCHAT';document.body.appendChild(topBar);
 var vis=true;document.getElementById('b-tog').addEventListener('touchstart',function(e){e.preventDefault();vis=!vis;p.style.display=vis?'block':'none';this.style.opacity=vis?'1':'0.45';},{passive:false});
 var mn=document.createElement('div');mn.id='hh-menu';
 mn.innerHTML='Custom Mobile UI Controls✎ Customize LayoutSide Offset: 0px-+ResetClose Menu';
