@@ -47,9 +47,9 @@ class ViewController: UIViewController, WKNavigationDelegate {
 
     func uiJS() -> String {
         var css = "#hh-pad{position:fixed;inset:0;pointer-events:none;z-index:999999;font-family:-apple-system,sans-serif;}"
-        css += ".hb{pointer-events:auto;position:fixed;background:rgba(18,18,22,0.58);border:2px solid rgba(255,255,255,0.48);color:#fff;font-weight:bold;font-size:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;touch-action:none;text-align:center;line-height:1.1;}"
+        css += ".hb{pointer-events:auto;position:fixed;background:rgba(18,18,22,0.58);border:2px solid rgba(255,255,255,0.48);color:#fff;font-weight:bold;font-size:12px;display:flex;align-items:center;justify-content:center;border-radius:50%;touch-action:none;text-align:center;line-height:1.1;}"
         css += ".hb:active,.hb.on{background:rgba(255,255,255,0.45);border-color:#fff;transform:scale(0.92);}"
-        css += ".dp{pointer-events:auto;position:fixed;width:48px;height:48px;border-radius:14px;background:rgba(18,18,22,0.62);border:2px solid rgba(255,255,255,0.48);color:#fff;font-size:16px;display:flex;align-items:center;justify-content:center;touch-action:none;}"
+        css += ".dp{pointer-events:auto;position:fixed;width:48px;height:48px;border-radius:14px;background:rgba(18,18,22,0.62);border:2px solid rgba(255,255,255,0.48);color:#fff;font-size:14px;font-weight:bold;display:flex;align-items:center;justify-content:center;touch-action:none;}"
         css += ".dp:active,.dp.on{background:rgba(255,255,255,0.45);transform:scale(0.92);}"
         css += "#joy-b{display:none;pointer-events:auto;position:fixed;left:42px;bottom:56px;width:128px;height:128px;border-radius:50%;background:rgba(18,18,22,0.48);border:2px solid rgba(255,255,255,0.48);touch-action:none;}"
         css += "#joy-k{position:absolute;left:39px;top:39px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,0.68);border:2px solid #fff;pointer-events:none;will-change:transform;}"
@@ -67,8 +67,10 @@ class ViewController: UIViewController, WKNavigationDelegate {
         js += "var st=document.createElement('style');st.textContent='\(css)';document.head.appendChild(st);"
         js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
         js += "c.addEventListener('touchstart',function(e){if(e.changedTouches.length>0){var x=e.changedTouches[0].clientX,y=e.changedTouches[0].clientY;fm('mousemove',x,y);setTimeout(function(){fm('mousedown',x,y);setTimeout(function(){fm('mouseup',x,y);fm('click',x,y);},40);},40);}},{passive:true});"
-        js += "var cfg={md:'dpad',jj:true,jd:true,off:0,pos:{}};try{var raw=localStorage.getItem('hh_cfg');if(raw)cfg=JSON.parse(raw);}catch(e){}"
-        js += "function sv(){try{localStorage.setItem('hh_cfg',JSON.stringify(cfg));}catch(e){}}"
+        js += "var cfg={md:'dpad',jj:true,jd:true,off:0,pos:{}};"
+        js += "function ld(){try{var raw=window.localStorage.getItem('hh_cfg');if(raw){var p2=JSON.parse(raw);if(p2&&p2.md)cfg=p2;}}catch(e){}}"
+        js += "function sv(){try{window.localStorage.setItem('hh_cfg',JSON.stringify(cfg));}catch(e){}}"
+        js += "ld();"
         js += "function mk(tag,id,cls,txt,pr){var el=document.createElement(tag);if(id)el.id=id;if(cls)el.className=cls;if(txt!==null)el.textContent=txt;if(pr)pr.appendChild(el);return el;}"
         js += "var p=mk('div','hh-pad',null,null,document.body);"
         js += "var btns=["
@@ -126,7 +128,7 @@ js += "ci.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDe
 js += "cs.addEventListener('touchstart',function(e){e.preventDefault();sendChat();},{passive:false});"
 js += "ci.addEventListener('blur',function(){window.scrollTo(0,0);});"
 js += "cht.addEventListener('touchstart',function(e){e.preventDefault();if(cb.style.display==='flex'){cb.style.display='none';ci.blur();window.scrollTo(0,0);c.focus();}else{cb.style.display='flex';ci.focus();}},{passive:false});"
-js += "lay();}boot();})();"
+js += "lay();}setInterval(boot,1000);})();"
 return js
 }
 }
