@@ -149,9 +149,9 @@ btn.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
 btn.keyChar = sp.k
 btn.keyCodeStr = sp.cd
 btn.keyCodeInt = sp.kc
-btn.addTarget(self, action: #selector(btnDown(:)), for: .touchDown)
-btn.addTarget(self, action: #selector(btnUp(:)), for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
-let pan = UIPanGestureRecognizer(target: self, action: #selector(handleDrag(_:)))
+btn.addTarget(self, action: #selector(btnDown), for: .touchDown)
+btn.addTarget(self, action: #selector(btnUp), for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
+let pan = UIPanGestureRecognizer(target: self, action: #selector(handleDrag))
 btn.addGestureRecognizer(pan)
 btn.accessibilityIdentifier = sp.id
 padView.addSubview(btn)
@@ -167,7 +167,7 @@ joyBase.layer.borderWidth = 2
 joyBase.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
 joyBase.isHidden = true
 joyBase.accessibilityIdentifier = "joy"
-let jPan = UIPanGestureRecognizer(target: self, action: #selector(handleJoyOrDrag(_:)))
+let jPan = UIPanGestureRecognizer(target: self, action: #selector(handleJoyOrDrag))
 joyBase.addGestureRecognizer(jPan)
 padView.addSubview(joyBase)
 allControls["joy"] = joyBase
