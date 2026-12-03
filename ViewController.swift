@@ -42,7 +42,7 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         let cfg = WKWebViewConfiguration()
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
-        cfg.userContentController.addUserScript(WKUserScript(source: screenJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
+        cfg.userContentController.addUserScript(WKUserScript(source: screenAndBridgeJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
 
         webView = WKWebView(frame: view.bounds, configuration: cfg)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -65,7 +65,7 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         }
     }
 
-    func screenJS() -> String {
+    func screenAndBridgeJS() -> String {
         var c1 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;}"
         c1 += "iframe[src*=facebook],.fb-page,.fb_iframe_widget,footer,.footer,header,nav,.itchio_bar{display:none!important;}"
         c1 += "iframe:not([src*=facebook]){width:100vw!important;height:calc(100vh + 36px)!important;max-width:100vw!important;max-height:none!important;position:fixed!important;top:0!important;left:0!important;border:none!important;z-index:1!important;}"
@@ -77,16 +77,36 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
 
         var js = "(function(){function fixMain(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='\(c1)';document.head.appendChild(s);}}"
         js += "if(window.self===window.top){fixMain();setInterval(fixMain,1000);return;}"
-        js += "function fixCanvas(){var c=document.querySelector('canvas');if(!c){setTimeout(fixCanvas,500);return;}if(!document.getElementById('hh-css2')){var s=document.createElement('style');s.id='hh-css2';s.textContent='\(c2)';document.head.appendChild(s);}}"
+        js += "function fixCanvas(){var c=document.querySelector('canvas');if(!c){setTimeout(fixCanvas,500);return;}if(!document.getElementById('hh-css2')){var s=document.createElement('style');s.id='hh-css2';s.textContent='\(c2)';document.head.appendChild(s);}"
+        js += "if(!window.hhBound){window.hhBound=true;"
+        js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
+        js += "c.addEventListener('touchstart',function(e){if(e.changedTouches.length>0){var x=e.changedTouches[0].clientX,y=e.changedTouches[0].clientY;fm('mousemove',x,y);setTimeout(function(){fm('mousedown',x,y);setTimeout(function(){fm('mouseup',x,y);fm('click',x,y);},40);},40);}},{passive:true});"
+        js += "function fk(k,cd,kc,tp){var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,which:kc,bubbles:true,cancelable:true});c.dispatchEvent(ev);document.dispatchEvent(ev);window.dispatchEvent(ev);}"
+        js += "window.addEventListener('message',function(e){var d=e.data;if(!d||!d.hh)return;"
+        js += "if(d.hh==='key'){if(d.tp==='keydown')c.focus();fk(d.k,d.cd,d.kc,d.tp);}"
+        js += "if(d.hh==='chat'&&d.msg){var r=c.getBoundingClientRect(),cx=r.left+r.width*0.18,cy=r.top+r.height*0.955;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);setTimeout(function(){var gi=document.querySelector('input,textarea');var tgt=gi||c;tgt.focus();if(gi)gi.value=d.msg;for(var i=0;i<d.msg.length;i++){var ch=d.msg[i],cc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),cc,'keydown');fk(ch,'Key'+ch.toUpperCase(),cc,'keypress');fk(ch,'Key'+ch.toUpperCase(),cc,'keyup');}try{document.execCommand('insertText',false,d.msg);}catch(err){}tgt.dispatchEvent(new InputEvent('input',{data:d.msg,inputType:'insertText',bubbles:true}));setTimeout(function(){fk('Enter','Enter',13,'keydown');fk('Enter','Enter',13,'keypress');fk('Enter','Enter',13,'keyup');c.focus();},120);},180);}"
+        js += "});}}"
         js += "fixCanvas();})();"
         return js
     }
 
-    func sendGameKey(key: String, code: String, keyCode: Int, isDown: Bool) {
-        let type = isDown ? "keydown" : "keyup"
-        let downFlag = isDown ? "true" : "false"
-        let js = "(function(){function fire(win){try{var c=win.document.querySelector('canvas');var t=c||win.document.body||win.document;if(c&&\(downFlag))c.focus();var ev=new win.KeyboardEvent('\(type)',{key:'\(key)',code:'\(code)',keyCode:\(keyCode),which:\(keyCode),bubbles:true,cancelable:true});t.dispatchEvent(ev);win.document.dispatchEvent(ev);win.dispatchEvent(ev);}catch(e){}try{var fs=win.document.querySelectorAll('iframe');for(var i=0;i<fs.length;i++)fire(fs[i].contentWindow);}catch(e){}}fire(window);})();"
+    func postToAllFrames(jsonPayload: String) {
+        let js = "(function(){var p=\(jsonPayload);function b(w){try{w.postMessage(p,'*');}catch(e){}for(var i=0;i<w.frames.length;i++){try{b(w.frames[i]);}catch(e){}}}b(window);})();"
         webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    func sendGameKey(key: String, code: String, keyCode: Int, isDown: Bool) {
+        let dict: [String: Any] = [
+            "hh": "key",
+            "k": key,
+            "cd": code,
+            "kc": keyCode,
+            "tp": isDown ? "keydown" : "keyup"
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
+           let json = String(data: data, encoding: .utf8) {
+            postToAllFrames(jsonPayload: json)
+        }
     }
 
     func setupNativeControllers() {
@@ -122,45 +142,41 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
             btn.setTitle(sp.title, for: .normal)
             btn.setTitleColor(.white, for: .normal)
             btn.titleLabel?.font = UIFont.boldSystemFont(ofSize: sp.title.count > 2 ? 11 : 14)
-            btn.backgroundColor = sp.bg
-            btn.layer.cornerRadius = sp.round ? sp.rect.width / 2 : 14
-            btn.layer.borderWidth = 2
-            btn.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
-            btn.keyChar = sp.k
-            btn.keyCodeStr = sp.cd
-            btn.keyCodeInt = sp.kc
-            btn.addTarget(self, action: #selector(btnDown(_:)), for: .touchDown)
-            btn.addTarget(self, action: #selector(btnUp(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
-
-            let pan = UIPanGestureRecognizer(target: self, action: #selector(handleDrag(_:)))
-            btn.addGestureRecognizer(pan)
-            btn.accessibilityIdentifier = sp.id
-
-            padView.addSubview(btn)
-            allControls[sp.id] = btn
-            defaultFrames[sp.id] = sp.rect
-            if sp.isDp { dpadButtons.append(btn) }
-        }
-
-        let jbRect = CGRect(x: 40, y: h - 186, width: 124, height: 124)
-        joyBase = UIView(frame: jbRect)
-        joyBase.backgroundColor = UIColor(white: 0.1, alpha: 0.45)
-        joyBase.layer.cornerRadius = 62
-        joyBase.layer.borderWidth = 2
-        joyBase.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
-        joyBase.isHidden = true
-        joyBase.accessibilityIdentifier = "joy"
-        let jPan = UIPanGestureRecognizer(target: self, action: #selector(handleJoyOrDrag(_:)))
-        joyBase.addGestureRecognizer(jPan)
-        padView.addSubview(joyBase)
-        allControls["joy"] = joyBase
-        defaultFrames["joy"] = jbRect
-
-        joyKnob = UIView(frame: CGRect(x: 37, y: 37, width: 50, height: 50))
-        joyKnob.backgroundColor = UIColor.white.withAlphaComponent(0.68)
-        joyKnob.layer.cornerRadius = 25
-        joyKnob.layer.borderWidth = 2
-        joyKnob.layer.borderColor = UIColor.white.cgColor
+btn.backgroundColor = sp.bg
+btn.layer.cornerRadius = sp.round ? sp.rect.width / 2 : 14
+btn.layer.borderWidth = 2
+btn.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
+btn.keyChar = sp.k
+btn.keyCodeStr = sp.cd
+btn.keyCodeInt = sp.kc
+btn.addTarget(self, action: #selector(btnDown(:)), for: .touchDown)
+btn.addTarget(self, action: #selector(btnUp(:)), for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
+let pan = UIPanGestureRecognizer(target: self, action: #selector(handleDrag(_:)))
+btn.addGestureRecognizer(pan)
+btn.accessibilityIdentifier = sp.id
+padView.addSubview(btn)
+allControls[sp.id] = btn
+defaultFrames[sp.id] = sp.rect
+if sp.isDp { dpadButtons.append(btn) }
+}
+let jbRect = CGRect(x: 40, y: h - 186, width: 124, height: 124)
+joyBase = UIView(frame: jbRect)
+joyBase.backgroundColor = UIColor(white: 0.1, alpha: 0.45)
+joyBase.layer.cornerRadius = 62
+joyBase.layer.borderWidth = 2
+joyBase.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
+joyBase.isHidden = true
+joyBase.accessibilityIdentifier = "joy"
+let jPan = UIPanGestureRecognizer(target: self, action: #selector(handleJoyOrDrag(_:)))
+joyBase.addGestureRecognizer(jPan)
+padView.addSubview(joyBase)
+allControls["joy"] = joyBase
+defaultFrames["joy"] = jbRect
+joyKnob = UIView(frame: CGRect(x: 37, y: 37, width: 50, height: 50))
+joyKnob.backgroundColor = UIColor.white.withAlphaComponent(0.68)
+joyKnob.layer.cornerRadius = 25
+joyKnob.layer.borderWidth = 2
+joyKnob.layer.borderColor = UIColor.white.cgColor
 joyKnob.isUserInteractionEnabled = false
 joyBase.addSubview(joyKnob)
 let btnUI = makeTopPill(title: "UI", x: w / 2 - 92)
@@ -398,10 +414,14 @@ chatField.text = ""
 chatField.resignFirstResponder()
 chatBar.isHidden = true
 guard !txt.isEmpty else { return }
-guard let data = try? JSONSerialization.data(withJSONObject: [txt], options: []),
-let jsonArr = String(data: data, encoding: .utf8) else { return }
-let js = "(function(){var msg=(jsonArr)[0];function sendIn(win){try{var c=win.document.querySelector('canvas');if(c){var r=c.getBoundingClientRect();var cx=r.left+r.width0.14,cy=r.top+r.height0.95;['mousemove','mousedown','mouseup','click'].forEach(function(tp){c.dispatchEvent(new win.MouseEvent(tp,{bubbles:true,cancelable:true,view:win,clientX:cx,clientY:cy,button:0}));});setTimeout(function(){var gi=win.document.querySelector('input,textarea');var tgt=gi||c;tgt.focus();if(gi)gi.value=msg;try{win.document.execCommand('insertText',false,msg);}catch(e){}tgt.dispatchEvent(new win.InputEvent('input',{data:msg,inputType:'insertText',bubbles:true}));setTimeout(function(){['keydown','keyup'].forEach(function(tp){var ev=new win.KeyboardEvent(tp,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true});tgt.dispatchEvent(ev);win.document.dispatchEvent(ev);});c.focus();},80);},150);}}catch(e){}try{var fs=win.document.querySelectorAll('iframe');for(var i=0;i<fs.length;i++)sendIn(fs[i].contentWindow);}catch(e){}}sendIn(window);})();"
-webView.evaluateJavaScript(js, completionHandler: nil)
+let dict: [String: Any] = [
+"hh": "chat",
+"msg": txt
+]
+if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
+let json = String(data: data, encoding: .utf8) {
+postToAllFrames(jsonPayload: json)
+}
 }
 }
 class PassthroughView: UIView {
