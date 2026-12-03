@@ -84,26 +84,8 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
 
     func sendGameKey(key: String, code: String, keyCode: Int, isDown: Bool) {
         let type = isDown ? "keydown" : "keyup"
-        let js = """
-        (function(){
-            function fire(win){
-                try{
-                    var c = win.document.querySelector('canvas');
-                    var t = c || win.document.body || win.document;
-                    if(c && \(isDown ? "true" : "false")) c.focus();
-                    var ev = new win.KeyboardEvent('\(type)', {key:'\(key)', code:'\(code)', keyCode:\(keyCode), which:\(keyCode), bubbles:true, cancelable:true});
-                    t.dispatchEvent(ev);
-                    win.document.dispatchEvent(ev);
-                    win.dispatchEvent(ev);
-                }catch(e){}
-                try{
-                    var fs = win.document.querySelectorAll('iframe');
-                    for(var i=0;i<fs.length;i++) fire(fs[i].contentWindow);
-                }catch(e){}
-            }
-            fire(window);
-        })();
-        """
+        let downFlag = isDown ? "true" : "false"
+        let js = "(function(){function fire(win){try{var c=win.document.querySelector('canvas');var t=c||win.document.body||win.document;if(c&&\(downFlag))c.focus();var ev=new win.KeyboardEvent('\(type)',{key:'\(key)',code:'\(code)',keyCode:\(keyCode),which:\(keyCode),bubbles:true,cancelable:true});t.dispatchEvent(ev);win.document.dispatchEvent(ev);win.dispatchEvent(ev);}catch(e){}try{var fs=win.document.querySelectorAll('iframe');for(var i=0;i<fs.length;i++)fire(fs[i].contentWindow);}catch(e){}}fire(window);})();"
         webView.evaluateJavaScript(js, completionHandler: nil)
     }
 
@@ -147,10 +129,9 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
             btn.keyChar = sp.k
             btn.keyCodeStr = sp.cd
             btn.keyCodeInt = sp.kc
-            btn.onKey = { [weak self] k, cd, kc, down in
-                guard let self = self, !self.isEditingLayout else { return }
-                self.sendGameKey(key: k, code: cd, keyCode: kc, isDown: down)
-            }
+            btn.addTarget(self, action: #selector(btnDown(_:)), for: .touchDown)
+            btn.addTarget(self, action: #selector(btnUp(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
+
             let pan = UIPanGestureRecognizer(target: self, action: #selector(handleDrag(_:)))
             btn.addGestureRecognizer(pan)
             btn.accessibilityIdentifier = sp.id
@@ -174,11 +155,12 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         padView.addSubview(joyBase)
         allControls["joy"] = joyBase
         defaultFrames["joy"] = jbRect
-joyKnob = UIView(frame: CGRect(x: 37, y: 37, width: 50, height: 50))
-joyKnob.backgroundColor = UIColor.white.withAlphaComponent(0.68)
-joyKnob.layer.cornerRadius = 25
-joyKnob.layer.borderWidth = 2
-joyKnob.layer.borderColor = UIColor.white.cgColor
+
+        joyKnob = UIView(frame: CGRect(x: 37, y: 37, width: 50, height: 50))
+        joyKnob.backgroundColor = UIColor.white.withAlphaComponent(0.68)
+        joyKnob.layer.cornerRadius = 25
+        joyKnob.layer.borderWidth = 2
+        joyKnob.layer.borderColor = UIColor.white.cgColor
 joyKnob.isUserInteractionEnabled = false
 joyBase.addSubview(joyKnob)
 let btnUI = makeTopPill(title: "UI", x: w / 2 - 92)
@@ -192,6 +174,16 @@ btnChat.addTarget(self, action: #selector(toggleChat), for: .touchUpInside)
 view.addSubview(btnChat)
 setupMenu(w: w, h: h)
 setupChatBar(w: w)
+}
+@objc func btnDown(_ sender: GamePadButton) {
+guard !isEditingLayout else { return }
+sender.alpha = 0.65
+sendGameKey(key: sender.keyChar, code: sender.keyCodeStr, keyCode: sender.keyCodeInt, isDown: true)
+}
+@objc func btnUp(_ sender: GamePadButton) {
+sender.alpha = 1.0
+guard !isEditingLayout else { return }
+sendGameKey(key: sender.keyChar, code: sender.keyCodeStr, keyCode: sender.keyCodeInt, isDown: false)
 }
 func makeTopPill(title: String, x: CGFloat) -> UIButton {
 let b = UIButton(frame: CGRect(x: x, y: 12, width: 54, height: 28))
@@ -316,11 +308,11 @@ joyBase.isHidden = isDpad
 }
 @objc func toggleJoyJump() {
 joyJump.toggle()
-btnJoyJump.setTitle("Joy Jump: (joyJump ? "ON" : "OFF")", for: .normal)
+btnJoyJump.setTitle(joyJump ? "Joy Jump: ON" : "Joy Jump: OFF", for: .normal)
 }
 @objc func toggleJoyDrop() {
 joyDrop.toggle()
-btnJoyDrop.setTitle("Joy Drop: (joyDrop ? "ON" : "OFF")", for: .normal)
+btnJoyDrop.setTitle(joyDrop ? "Joy Drop: ON" : "Joy Drop: OFF", for: .normal)
 }
 @objc func offsetMinus() {
 sideOffset = max(-20, sideOffset - 6)
@@ -406,44 +398,9 @@ chatField.text = ""
 chatField.resignFirstResponder()
 chatBar.isHidden = true
 guard !txt.isEmpty else { return }
-let escaped = txt.replacingOccurrences(of: "\", with: "\\").replacingOccurrences(of: "'", with: "\'")
-let js = """
-(function(){
-function sendIn(win){
-try{
-var c = win.document.querySelector('canvas');
-if(c){
-var r = c.getBoundingClientRect();
-var cx = r.left + r.width * 0.14, cy = r.top + r.height * 0.95;
-['mousemove','mousedown','mouseup','click'].forEach(function(tp){
-c.dispatchEvent(new win.MouseEvent(tp,{bubbles:true,cancelable:true,view:win,clientX:cx,clientY:cy,button:0}));
-});
-setTimeout(function(){
-var gi = win.document.querySelector('input,textarea');
-var tgt = gi || c;
-tgt.focus();
-if(gi) gi.value = '(escaped)';
-try{ win.document.execCommand('insertText', false, '(escaped)'); }catch(e){}
-tgt.dispatchEvent(new win.InputEvent('input',{data:'(escaped)',inputType:'insertText',bubbles:true}));
-setTimeout(function(){
-['keydown','keyup'].forEach(function(tp){
-var ev = new win.KeyboardEvent(tp,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true});
-tgt.dispatchEvent(ev);
-win.document.dispatchEvent(ev);
-});
-c.focus();
-}, 80);
-}, 150);
-}
-}catch(e){}
-try{
-var fs = win.document.querySelectorAll('iframe');
-for(var i=0;i<fs.length;i++) sendIn(fs[i].contentWindow);
-}catch(e){}
-}
-sendIn(window);
-})();
-"""
+guard let data = try? JSONSerialization.data(withJSONObject: [txt], options: []),
+let jsonArr = String(data: data, encoding: .utf8) else { return }
+let js = "(function(){var msg=(jsonArr)[0];function sendIn(win){try{var c=win.document.querySelector('canvas');if(c){var r=c.getBoundingClientRect();var cx=r.left+r.width0.14,cy=r.top+r.height0.95;['mousemove','mousedown','mouseup','click'].forEach(function(tp){c.dispatchEvent(new win.MouseEvent(tp,{bubbles:true,cancelable:true,view:win,clientX:cx,clientY:cy,button:0}));});setTimeout(function(){var gi=win.document.querySelector('input,textarea');var tgt=gi||c;tgt.focus();if(gi)gi.value=msg;try{win.document.execCommand('insertText',false,msg);}catch(e){}tgt.dispatchEvent(new win.InputEvent('input',{data:msg,inputType:'insertText',bubbles:true}));setTimeout(function(){['keydown','keyup'].forEach(function(tp){var ev=new win.KeyboardEvent(tp,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true});tgt.dispatchEvent(ev);win.document.dispatchEvent(ev);});c.focus();},80);},150);}}catch(e){}try{var fs=win.document.querySelectorAll('iframe');for(var i=0;i<fs.length;i++)sendIn(fs[i].contentWindow);}catch(e){}}sendIn(window);})();"
 webView.evaluateJavaScript(js, completionHandler: nil)
 }
 }
@@ -457,20 +414,4 @@ class GamePadButton: UIButton {
 var keyChar = ""
 var keyCodeStr = ""
 var keyCodeInt = 0
-var onKey: ((String, String, Int, Bool) -> Void)?
-override func touchesBegan(_ touches: Set, with event: UIEvent?) {
-super.touchesBegan(touches, with: event)
-alpha = 0.65
-onKey?(keyChar, keyCodeStr, keyCodeInt, true)
-}
-override func touchesEnded(_ touches: Set, with event: UIEvent?) {
-super.touchesEnded(touches, with: event)
-alpha = 1.0
-onKey?(keyChar, keyCodeStr, keyCodeInt, false)
-}
-override func touchesCancelled(_ touches: Set, with event: UIEvent?) {
-super.touchesCancelled(touches, with: event)
-alpha = 1.0
-onKey?(keyChar, keyCodeStr, keyCodeInt, false)
-}
 }
