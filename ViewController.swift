@@ -1,9 +1,37 @@
 import UIKit
 import WebKit
 
-class ViewController: UIViewController, WKNavigationDelegate {
+class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegate {
     var webView: WKWebView!
     let gameURL = "https://helmet-heroes.com"
+
+    var padView: UIView!
+    var joyBase: UIView!
+    var joyKnob: UIView!
+    var menuView: UIView!
+    var chatBar: UIView!
+    var chatField: UITextField!
+
+    var btnEdit: UIButton!
+    var btnMode: UIButton!
+    var btnJoyJump: UIButton!
+    var btnJoyDrop: UIButton!
+    var lblOffset: UILabel!
+    var btnTog: UIButton!
+
+    var dpadButtons: [UIView] = []
+    var allControls: [String: UIView] = [:]
+    var defaultFrames: [String: CGRect] = [:]
+    var customOrigins: [String: CGPoint] = [:]
+
+    var isDpad = true
+    var joyJump = true
+    var joyDrop = true
+    var isEditingLayout = false
+    var padVisible = true
+    var sideOffset: CGFloat = 0
+    var joyStates: [String: Bool] = ["w": false, "a": false, "s": false, "d": false]
+    var didSetupUI = false
 
     override var prefersStatusBarHidden: Bool { return true }
     override var prefersHomeIndicatorAutoHidden: Bool { return true }
@@ -15,7 +43,7 @@ class ViewController: UIViewController, WKNavigationDelegate {
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
         cfg.userContentController.addUserScript(WKUserScript(source: screenJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
-        cfg.userContentController.addUserScript(WKUserScript(source: uiJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
+
         webView = WKWebView(frame: view.bounds, configuration: cfg)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         webView.scrollView.contentInsetAdjustmentBehavior = .never
@@ -25,7 +53,16 @@ class ViewController: UIViewController, WKNavigationDelegate {
         webView.backgroundColor = .black
         webView.navigationDelegate = self
         view.addSubview(webView)
+
         if let u = URL(string: gameURL) { webView.load(URLRequest(url: u)) }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if !didSetupUI && view.bounds.width > 0 {
+            didSetupUI = true
+            setupNativeControllers()
+        }
     }
 
     func screenJS() -> String {
@@ -45,68 +82,395 @@ class ViewController: UIViewController, WKNavigationDelegate {
         return js
     }
 
-    func uiJS() -> String {
-        var c = "#hh-pad{position:fixed;inset:0;pointer-events:none;z-index:2147483647;font-family:sans-serif;}"
-        c += "#joy-b{display:none;pointer-events:auto;position:fixed;left:36px;bottom:62px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,0.18);border:2px solid rgba(255,255,255,0.45);touch-action:none;}"
-        c += "#joy-k{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,0.62);border:2px solid #fff;pointer-events:none;will-change:transform;}"
-        c += ".dp{pointer-events:auto;position:fixed;width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,0.22);border:2px solid rgba(255,255,255,0.52);color:#fff;font-weight:bold;font-size:14px;display:flex;align-items:center;justify-content:center;touch-action:none;}"
-        c += ".dp:active,.dp.on{background:rgba(255,255,255,0.65);transform:scale(0.92);}"
-        c += ".hb{pointer-events:auto;position:fixed;background:rgba(255,255,255,0.24);border:2px solid rgba(255,255,255,0.52);color:#fff;font-weight:bold;font-size:12px;display:flex;align-items:center;justify-content:center;border-radius:50%;touch-action:none;}"
-        c += ".hb:active,.hb.on{background:rgba(255,255,255,0.65);transform:scale(0.92);}"
-        c += "#b-atk{width:76px;height:76px;right:24px;bottom:56px;background:rgba(255,80,80,0.38);}#b-jmp{width:62px;height:62px;right:30px;bottom:146px;background:rgba(80,180,255,0.38);}"
-        c += "#b-1{width:52px;height:52px;right:112px;bottom:60px;}#b-2{width:52px;height:52px;right:104px;bottom:126px;}#b-3{width:50px;height:50px;right:168px;bottom:82px;}"
-        c += "#b-pk{width:46px;height:46px;right:102px;bottom:190px;font-size:11px;}#b-tlk{width:46px;height:46px;right:156px;bottom:150px;background:rgba(255,220,70,0.38);font-size:11px;}"
-        c += "#b-hp{width:46px;height:46px;left:38px;bottom:215px;background:rgba(70,220,100,0.4);font-size:11px;}#b-pet{width:46px;height:46px;left:94px;bottom:215px;background:rgba(255,165,50,0.4);font-size:11px;}#b-swp{width:46px;height:46px;left:150px;bottom:215px;background:rgba(180,100,255,0.4);font-size:10px;}#b-emo{width:46px;height:46px;left:206px;bottom:215px;font-size:10px;}"
-        c += "#b-cfg,#b-tog,#b-cht{pointer-events:auto;position:fixed;top:12px;width:54px;height:28px;border-radius:14px;background:rgba(0,0,0,0.65);border:2px solid rgba(255,255,255,0.55);color:#fff;font-weight:bold;font-size:11px;display:flex;align-items:center;justify-content:center;z-index:2147483647;touch-action:none;}"
-        c += "#b-cfg{left:calc(50% - 92px);}#b-tog{left:calc(50% - 27px);}#b-cht{left:calc(50% + 38px);}"
-        c += "#hh-mn{display:none;pointer-events:auto;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:300px;background:rgba(0,0,0,0.92);border:2px solid #fff;border-radius:16px;padding:14px;color:#fff;z-index:2147483647;font-family:sans-serif;text-align:center;}"
-        c += ".mr{display:flex;gap:8px;margin-top:8px;}.mb{flex:1;background:rgba(255,255,255,0.16);border:1.5px solid rgba(255,255,255,0.45);border-radius:16px;padding:8px;color:#fff;font-weight:bold;font-size:12px;}"
-        c += "#hh-cb{display:none;pointer-events:auto;position:fixed;top:48px;left:50%;transform:translateX(-50%);width:300px;height:40px;background:rgba(0,0,0,0.92);border:2px solid #fff;border-radius:20px;padding:0 8px 0 14px;z-index:2147483647;align-items:center;gap:6px;}"
-        c += "#hh-ci{flex:1;background:transparent;border:none;outline:none;color:#fff;font-size:16px;}#hh-cs{background:#2ecc71;color:#000;font-weight:bold;font-size:12px;border:none;border-radius:14px;padding:6px 12px;}"
-        c += ".ed .hb,.ed .dp,.ed #joy-b{border-color:#f1c40f!important;box-shadow:0 0 10px #f1c40f!important;}"
+    func sendGameKey(key: String, code: String, keyCode: Int, isDown: Bool) {
+        let type = isDown ? "keydown" : "keyup"
+        let js = """
+        (function(){
+            function fire(win){
+                try{
+                    var c = win.document.querySelector('canvas');
+                    var t = c || win.document.body || win.document;
+                    if(c && \(isDown ? "true" : "false")) c.focus();
+                    var ev = new win.KeyboardEvent('\(type)', {key:'\(key)', code:'\(code)', keyCode:\(keyCode), which:\(keyCode), bubbles:true, cancelable:true});
+                    t.dispatchEvent(ev);
+                    win.document.dispatchEvent(ev);
+                    win.dispatchEvent(ev);
+                }catch(e){}
+                try{
+                    var fs = win.document.querySelectorAll('iframe');
+                    for(var i=0;i<fs.length;i++) fire(fs[i].contentWindow);
+                }catch(e){}
+            }
+            fire(window);
+        })();
+        """
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
 
-        var h = "<div id=dp-u class=dp style=left:84px;bottom:152px>UP</div><div id=dp-d class=dp style=left:84px;bottom:52px>DN</div><div id=dp-l class=dp style=left:34px;bottom:102px>LT</div><div id=dp-r class=dp style=left:134px;bottom:102px>RT</div>"
-        h += "<div id=joy-b><div id=joy-k></div></div><div id=b-hp class=hb>HP</div><div id=b-pet class=hb>PET</div><div id=b-swp class=hb>SWAP</div><div id=b-emo class=hb>EMO</div>"
-        h += "<div id=b-atk class=hb>ATK</div><div id=b-jmp class=hb>JUMP</div><div id=b-1 class=hb>1</div><div id=b-2 class=hb>2</div><div id=b-3 class=hb>3</div><div id=b-pk class=hb>LOOT</div><div id=b-tlk class=hb>TALK</div>"
+    func setupNativeControllers() {
+        let w = view.bounds.width
+        let h = view.bounds.height
 
-        var js = "(function(){function initPad(){if(!document.body||document.getElementById('hh-pad'))return;var hasFrame=document.querySelector('iframe:not([src*=facebook])');var c=document.querySelector('canvas');if(hasFrame&&!c)return;"
-        js += "var s=document.createElement('style');s.textContent='\(c)';document.head.appendChild(s);"
-        js += "function targetEl(){return document.querySelector('canvas')||document.body;}"
-        js += "function fm(t,x,y){var el=targetEl();var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};el.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
-        js += "if(c){c.addEventListener('touchstart',function(e){if(e.changedTouches.length>0){var x=e.changedTouches[0].clientX,y=e.changedTouches[0].clientY;fm('mousemove',x,y);setTimeout(function(){fm('mousedown',x,y);setTimeout(function(){fm('mouseup',x,y);fm('click',x,y);},40);},40);}},{passive:true});}"
-        js += "var p=document.createElement('div');p.id='hh-pad';p.innerHTML='\(h)';document.body.appendChild(p);"
-        js += "var cfg=document.createElement('div');cfg.id='b-cfg';cfg.textContent='UI';document.body.appendChild(cfg);"
-        js += "var tog=document.createElement('div');tog.id='b-tog';tog.textContent='PAD';var vis=true;tog.addEventListener('touchstart',function(e){e.preventDefault();vis=!vis;p.style.display=vis?'block':'none';tog.style.opacity=vis?'1':'0.45';},{passive:false});document.body.appendChild(tog);"
-        js += "var cht=document.createElement('div');cht.id='b-cht';cht.textContent='CHAT';document.body.appendChild(cht);"
-js += "var mn=document.createElement('div');mn.id='hh-mn';mn.innerHTML='Custom Mobile UICustomize LayoutMode: D-PADJoy Jump: ONJoy Drop: ONClose Menu';document.body.appendChild(mn);"
-js += "var md='dpad',jj=true,jd=true,ed=false;"
-js += "function drg(el){var sx,sy,ox,oy,on=false;el.addEventListener('touchstart',function(e){if(!ed)return;e.preventDefault();e.stopPropagation();var t=e.changedTouches[0],r=el.getBoundingClientRect();sx=t.clientX;sy=t.clientY;ox=r.left;oy=r.top;on=true;},{passive:false});el.addEventListener('touchmove',function(e){if(!ed||!on)return;e.preventDefault();var t=e.changedTouches[0];el.style.left=(ox+t.clientX-sx)+'px';el.style.top=(oy+t.clientY-sy)+'px';el.style.right='auto';el.style.bottom='auto';},{passive:false});el.addEventListener('touchend',function(){on=false;});}"
-js += "Array.from(p.children).forEach(drg);"
-js += "cfg.addEventListener('touchstart',function(e){e.preventDefault();mn.style.display=(mn.style.display==='block'?'none':'block');},{passive:false});"
-js += "document.getElementById('m-cl').addEventListener('touchstart',function(e){e.preventDefault();ed=false;p.classList.remove('ed');mn.style.display='none';},{passive:false});"
-js += "document.getElementById('m-ed').addEventListener('touchstart',function(e){e.preventDefault();ed=!ed;p.classList.toggle('ed',ed);document.getElementById('m-ed').textContent=ed?'Done Moving':'Customize Layout';if(ed)mn.style.display='none';},{passive:false});"
-js += "document.getElementById('m-md').addEventListener('touchstart',function(e){e.preventDefault();md=(md==='dpad'?'joy':'dpad');document.getElementById('m-md').textContent='Mode: '+(md==='dpad'?'D-PAD':'JOYSTICK');['dp-u','dp-d','dp-l','dp-r'].forEach(function(id){document.getElementById(id).style.display=(md==='dpad'?'flex':'none');});document.getElementById('joy-b').style.display=(md==='joy'?'block':'none');},{passive:false});"
-js += "document.getElementById('m-jj').addEventListener('touchstart',function(e){e.preventDefault();jj=!jj;document.getElementById('m-jj').textContent='Joy Jump: '+(jj?'ON':'OFF');},{passive:false});"
-js += "document.getElementById('m-jd').addEventListener('touchstart',function(e){e.preventDefault();jd=!jd;document.getElementById('m-jd').textContent='Joy Drop: '+(jd?'ON':'OFF');},{passive:false});"
-js += "var cb=document.createElement('div');cb.id='hh-cb';cb.innerHTML='SEND';document.body.appendChild(cb);"
-js += "var ci=document.getElementById('hh-ci'),cs=document.getElementById('hh-cs');"
-js += "function key(el,k,cd,kc,tp){var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,which:kc,bubbles:true,cancelable:true});el.dispatchEvent(ev);document.dispatchEvent(ev);window.dispatchEvent(ev);}"
-js += "function sendChat(){var txt=ci.value;cb.style.display='none';ci.blur();window.scrollTo(0,0);if(!txt)return;var el=targetEl(),r=el.getBoundingClientRect(),cx=r.left+r.width0.14,cy=r.top+r.height0.95;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);setTimeout(function(){var gi=Array.from(document.querySelectorAll('input,textarea')).find(function(x){return x.id!=='hh-ci';});if(gi){gi.focus();gi.value=txt;try{document.execCommand('insertText',false,txt);}catch(err){}gi.dispatchEvent(new InputEvent('input',{data:txt,inputType:'insertText',bubbles:true}));setTimeout(function(){key(gi,'Enter','Enter',13,'keydown');key(gi,'Enter','Enter',13,'keyup');el.focus();},80);}else{el.focus();try{document.execCommand('insertText',false,txt);}catch(err){}el.dispatchEvent(new InputEvent('input',{data:txt,inputType:'insertText',bubbles:true}));setTimeout(function(){key(el,'Enter','Enter',13,'keydown');key(el,'Enter','Enter',13,'keyup');},80);}},150);ci.value='';}"
-js += "ci.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();sendChat();}});"
-js += "cs.addEventListener('touchstart',function(e){e.preventDefault();sendChat();},{passive:false});"
-js += "ci.addEventListener('blur',function(){window.scrollTo(0,0);});"
-js += "cht.addEventListener('touchstart',function(e){e.preventDefault();if(cb.style.display==='flex'){cb.style.display='none';ci.blur();window.scrollTo(0,0);targetEl().focus();}else{cb.style.display='flex';ci.focus();}},{passive:false});"
-js += "function bind(id,k,cd,kc){var b=document.getElementById(id);if(!b)return;b.addEventListener('touchstart',function(e){if(ed)return;e.preventDefault();b.classList.add('on');var el=targetEl();el.focus();key(el,k,cd,kc,'keydown');},{passive:false});b.addEventListener('touchend',function(e){if(ed)return;e.preventDefault();b.classList.remove('on');key(targetEl(),k,cd,kc,'keyup');},{passive:false});}"
-js += "bind('dp-u','w','KeyW',87);bind('dp-d','s','KeyS',83);bind('dp-l','a','KeyA',65);bind('dp-r','d','KeyD',68);"
-js += "bind('b-atk',' ','Space',32);bind('b-jmp','w','KeyW',87);bind('b-1','n','KeyN',78);bind('b-2','m','KeyM',77);bind('b-3','b','KeyB',66);bind('b-pk','e','KeyE',69);bind('b-tlk','f','KeyF',70);bind('b-hp',',','Comma',188);bind('b-pet','.','Period',190);bind('b-swp','q','KeyQ',81);bind('b-emo','v','KeyV',86);"
-js += "var jb=document.getElementById('joy-b'),jk=document.getElementById('joy-k'),tid=null,st={w:false,a:false,s:false,d:false};"
-js += "function dir(id,on,k,cd,kc){if(st[id]===on)return;st[id]=on;var el=targetEl();el.focus();key(el,k,cd,kc,on?'keydown':'keyup');}"
-js += "function mv(x,y){var r=jb.getBoundingClientRect(),dx=x-(r.left+r.width/2),dy=y-(r.top+r.height/2),d=Math.hypot(dx,dy);if(d>38){dx=(dx/d)*38;dy=(dy/d)*38;}jk.style.transform='translate3d('+dx+'px,'+dy+'px,0)';dir('a',dx<-14,'a','KeyA',65);dir('d',dx>14,'d','KeyD',68);dir('w',jj&&dy<-22,'w','KeyW',87);dir('s',jd&&dy>22,'s','KeyS',83);}"
-js += "function stp(){tid=null;jk.style.transform='translate3d(0,0,0)';dir('a',false,'a','KeyA',65);dir('d',false,'d','KeyD',68);dir('w',false,'w','KeyW',87);dir('s',false,'s','KeyS',83);}"
-js += "jb.addEventListener('touchstart',function(e){if(ed)return;e.preventDefault();if(tid===null&&e.changedTouches.length>0){var t=e.changedTouches.item(0);tid=t.identifier;mv(t.clientX,t.clientY);}},{passive:false});"
-js += "jb.addEventListener('touchmove',function(e){if(ed)return;e.preventDefault();for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches.item(i);if(t&&t.identifier===tid)mv(t.clientX,t.clientY);}},{passive:false});"
-js += "jb.addEventListener('touchend',function(e){for(var i=0;i<e.changedTouches.length;i++){var t=e.changedTouches.item(i);if(t&&t.identifier===tid)stp();}},{passive:false});"
-js += "jb.addEventListener('touchcancel',stp);}setInterval(initPad,500);})();"
-return js
+        padView = PassthroughView(frame: view.bounds)
+        padView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(padView)
+
+        let specs: [(id: String, title: String, rect: CGRect, bg: UIColor, round: Bool, isDp: Bool, k: String, cd: String, kc: Int)] = [
+            ("dp_u", "UP", CGRect(x: 84, y: h - 200, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "w", "KeyW", 87),
+            ("dp_d", "DN", CGRect(x: 84, y: h - 100, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "s", "KeyS", 83),
+            ("dp_l", "LT", CGRect(x: 34, y: h - 150, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "a", "KeyA", 65),
+            ("dp_r", "RT", CGRect(x: 134, y: h - 150, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "d", "KeyD", 68),
+
+            ("hp", "HP", CGRect(x: 38, y: h - 262, width: 46, height: 46), UIColor(red: 0.2, green: 0.75, blue: 0.35, alpha: 0.48), true, false, ",", "Comma", 188),
+            ("pet", "PET", CGRect(x: 94, y: h - 262, width: 46, height: 46), UIColor(red: 0.9, green: 0.55, blue: 0.15, alpha: 0.48), true, false, ".", "Period", 190),
+            ("swp", "SWAP", CGRect(x: 150, y: h - 262, width: 46, height: 46), UIColor(red: 0.65, green: 0.35, blue: 0.9, alpha: 0.48), true, false, "q", "KeyQ", 81),
+            ("emo", "EMO", CGRect(x: 206, y: h - 262, width: 46, height: 46), UIColor(white: 0.12, alpha: 0.52), true, false, "v", "KeyV", 86),
+
+            ("atk", "ATK", CGRect(x: w - 100, y: h - 132, width: 76, height: 76), UIColor(red: 0.9, green: 0.25, blue: 0.25, alpha: 0.48), true, false, " ", "Space", 32),
+            ("jmp", "JUMP", CGRect(x: w - 92, y: h - 208, width: 62, height: 62), UIColor(red: 0.25, green: 0.65, blue: 0.95, alpha: 0.48), true, false, "w", "KeyW", 87),
+            ("b1", "1", CGRect(x: w - 164, y: h - 112, width: 52, height: 52), UIColor(white: 0.12, alpha: 0.52), true, false, "n", "KeyN", 78),
+            ("b2", "2", CGRect(x: w - 156, y: h - 178, width: 52, height: 52), UIColor(white: 0.12, alpha: 0.52), true, false, "m", "KeyM", 77),
+            ("b3", "3", CGRect(x: w - 218, y: h - 132, width: 50, height: 50), UIColor(white: 0.12, alpha: 0.52), true, false, "b", "KeyB", 66),
+            ("loot", "LOOT", CGRect(x: w - 148, y: h - 236, width: 46, height: 46), UIColor(white: 0.12, alpha: 0.52), true, false, "e", "KeyE", 69),
+            ("talk", "TALK", CGRect(x: w - 202, y: h - 196, width: 46, height: 46), UIColor(red: 0.9, green: 0.78, blue: 0.2, alpha: 0.48), true, false, "f", "KeyF", 70)
+        ]
+
+        for sp in specs {
+            let btn = GamePadButton(frame: sp.rect)
+            btn.setTitle(sp.title, for: .normal)
+            btn.setTitleColor(.white, for: .normal)
+            btn.titleLabel?.font = UIFont.boldSystemFont(ofSize: sp.title.count > 2 ? 11 : 14)
+            btn.backgroundColor = sp.bg
+            btn.layer.cornerRadius = sp.round ? sp.rect.width / 2 : 14
+            btn.layer.borderWidth = 2
+            btn.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
+            btn.keyChar = sp.k
+            btn.keyCodeStr = sp.cd
+            btn.keyCodeInt = sp.kc
+            btn.onKey = { [weak self] k, cd, kc, down in
+                guard let self = self, !self.isEditingLayout else { return }
+                self.sendGameKey(key: k, code: cd, keyCode: kc, isDown: down)
+            }
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(handleDrag(_:)))
+            btn.addGestureRecognizer(pan)
+            btn.accessibilityIdentifier = sp.id
+
+            padView.addSubview(btn)
+            allControls[sp.id] = btn
+            defaultFrames[sp.id] = sp.rect
+            if sp.isDp { dpadButtons.append(btn) }
+        }
+
+        let jbRect = CGRect(x: 40, y: h - 186, width: 124, height: 124)
+        joyBase = UIView(frame: jbRect)
+        joyBase.backgroundColor = UIColor(white: 0.1, alpha: 0.45)
+        joyBase.layer.cornerRadius = 62
+        joyBase.layer.borderWidth = 2
+        joyBase.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
+        joyBase.isHidden = true
+        joyBase.accessibilityIdentifier = "joy"
+        let jPan = UIPanGestureRecognizer(target: self, action: #selector(handleJoyOrDrag(_:)))
+        joyBase.addGestureRecognizer(jPan)
+        padView.addSubview(joyBase)
+        allControls["joy"] = joyBase
+        defaultFrames["joy"] = jbRect
+joyKnob = UIView(frame: CGRect(x: 37, y: 37, width: 50, height: 50))
+joyKnob.backgroundColor = UIColor.white.withAlphaComponent(0.68)
+joyKnob.layer.cornerRadius = 25
+joyKnob.layer.borderWidth = 2
+joyKnob.layer.borderColor = UIColor.white.cgColor
+joyKnob.isUserInteractionEnabled = false
+joyBase.addSubview(joyKnob)
+let btnUI = makeTopPill(title: "UI", x: w / 2 - 92)
+btnUI.addTarget(self, action: #selector(toggleMenu), for: .touchUpInside)
+view.addSubview(btnUI)
+btnTog = makeTopPill(title: "PAD", x: w / 2 - 27)
+btnTog.addTarget(self, action: #selector(togglePad), for: .touchUpInside)
+view.addSubview(btnTog)
+let btnChat = makeTopPill(title: "CHAT", x: w / 2 + 38)
+btnChat.addTarget(self, action: #selector(toggleChat), for: .touchUpInside)
+view.addSubview(btnChat)
+setupMenu(w: w, h: h)
+setupChatBar(w: w)
+}
+func makeTopPill(title: String, x: CGFloat) -> UIButton {
+let b = UIButton(frame: CGRect(x: x, y: 12, width: 54, height: 28))
+b.setTitle(title, for: .normal)
+b.setTitleColor(.white, for: .normal)
+b.titleLabel?.font = UIFont.boldSystemFont(ofSize: 11)
+b.backgroundColor = UIColor.black.withAlphaComponent(0.68)
+b.layer.cornerRadius = 14
+b.layer.borderWidth = 1.5
+b.layer.borderColor = UIColor.white.withAlphaComponent(0.6).cgColor
+return b
+}
+func setupMenu(w: CGFloat, h: CGFloat) {
+menuView = UIView(frame: CGRect(x: (w - 300) / 2, y: (h - 245) / 2, width: 300, height: 245))
+menuView.backgroundColor = UIColor(white: 0.08, alpha: 0.94)
+menuView.layer.cornerRadius = 16
+menuView.layer.borderWidth = 2
+menuView.layer.borderColor = UIColor.white.withAlphaComponent(0.35).cgColor
+menuView.isHidden = true
+view.addSubview(menuView)
+let title = UILabel(frame: CGRect(x: 12, y: 10, width: 276, height: 18))
+title.text = "Custom Mobile UI Controls"
+title.textColor = .lightGray
+title.font = UIFont.systemFont(ofSize: 12, weight: .semibold)
+title.textAlignment = .center
+menuView.addSubview(title)
+btnEdit = makeMenuBtn(title: "Customize Layout", frame: CGRect(x: 14, y: 34, width: 272, height: 34))
+btnEdit.addTarget(self, action: #selector(toggleEditLayout), for: .touchUpInside)
+menuView.addSubview(btnEdit)
+btnMode = makeMenuBtn(title: "Mode: D-PAD (Tap to Switch)", frame: CGRect(x: 14, y: 74, width: 272, height: 34))
+btnMode.addTarget(self, action: #selector(switchMode), for: .touchUpInside)
+menuView.addSubview(btnMode)
+btnJoyJump = makeMenuBtn(title: "Joy Jump: ON", frame: CGRect(x: 14, y: 114, width: 132, height: 34))
+btnJoyJump.addTarget(self, action: #selector(toggleJoyJump), for: .touchUpInside)
+menuView.addSubview(btnJoyJump)
+btnJoyDrop = makeMenuBtn(title: "Joy Drop: ON", frame: CGRect(x: 154, y: 114, width: 132, height: 34))
+btnJoyDrop.addTarget(self, action: #selector(toggleJoyDrop), for: .touchUpInside)
+menuView.addSubview(btnJoyDrop)
+lblOffset = UILabel(frame: CGRect(x: 14, y: 152, width: 272, height: 16))
+lblOffset.text = "Side Offset: 0px"
+lblOffset.textColor = .white
+lblOffset.font = UIFont.systemFont(ofSize: 11)
+lblOffset.textAlignment = .center
+menuView.addSubview(lblOffset)
+let btnMinus = makeMenuBtn(title: "-", frame: CGRect(x: 14, y: 170, width: 84, height: 30))
+btnMinus.addTarget(self, action: #selector(offsetMinus), for: .touchUpInside)
+menuView.addSubview(btnMinus)
+let btnPlus = makeMenuBtn(title: "+", frame: CGRect(x: 108, y: 170, width: 84, height: 30))
+btnPlus.addTarget(self, action: #selector(offsetPlus), for: .touchUpInside)
+menuView.addSubview(btnPlus)
+let btnReset = makeMenuBtn(title: "Reset", frame: CGRect(x: 202, y: 170, width: 84, height: 30))
+btnReset.addTarget(self, action: #selector(resetLayout), for: .touchUpInside)
+menuView.addSubview(btnReset)
+let btnClose = makeMenuBtn(title: "Close Menu", frame: CGRect(x: 14, y: 206, width: 272, height: 30))
+btnClose.addTarget(self, action: #selector(closeMenu), for: .touchUpInside)
+menuView.addSubview(btnClose)
+}
+func makeMenuBtn(title: String, frame: CGRect) -> UIButton {
+let b = UIButton(frame: frame)
+b.setTitle(title, for: .normal)
+b.setTitleColor(.white, for: .normal)
+b.titleLabel?.font = UIFont.boldSystemFont(ofSize: 12)
+b.backgroundColor = UIColor.white.withAlphaComponent(0.14)
+b.layer.cornerRadius = 15
+b.layer.borderWidth = 1
+b.layer.borderColor = UIColor.white.withAlphaComponent(0.35).cgColor
+return b
+}
+func setupChatBar(w: CGFloat) {
+chatBar = UIView(frame: CGRect(x: (w - 300) / 2, y: 46, width: 300, height: 40))
+chatBar.backgroundColor = UIColor.black.withAlphaComponent(0.92)
+chatBar.layer.cornerRadius = 20
+chatBar.layer.borderWidth = 2
+chatBar.layer.borderColor = UIColor.white.cgColor
+chatBar.isHidden = true
+view.addSubview(chatBar)
+chatField = UITextField(frame: CGRect(x: 14, y: 4, width: 212, height: 32))
+chatField.textColor = .white
+chatField.font = UIFont.systemFont(ofSize: 16)
+chatField.attributedPlaceholder = NSAttributedString(string: "Type message...", attributes: [.foregroundColor: UIColor.lightGray])
+chatField.returnKeyType = .send
+chatField.delegate = self
+chatBar.addSubview(chatField)
+let btnSend = UIButton(frame: CGRect(x: 230, y: 6, width: 62, height: 28))
+btnSend.setTitle("SEND", for: .normal)
+btnSend.setTitleColor(.black, for: .normal)
+btnSend.titleLabel?.font = UIFont.boldSystemFont(ofSize: 12)
+btnSend.backgroundColor = UIColor(red: 0.18, green: 0.8, blue: 0.44, alpha: 1.0)
+btnSend.layer.cornerRadius = 14
+btnSend.addTarget(self, action: #selector(sendChatAction), for: .touchUpInside)
+chatBar.addSubview(btnSend)
+}
+@objc func toggleMenu() {
+menuView.isHidden.toggle()
+}
+@objc func closeMenu() {
+isEditingLayout = false
+updateEditVisuals()
+menuView.isHidden = true
+}
+@objc func togglePad() {
+padVisible.toggle()
+padView.isHidden = !padVisible
+btnTog.alpha = padVisible ? 1.0 : 0.45
+}
+@objc func toggleEditLayout() {
+isEditingLayout.toggle()
+updateEditVisuals()
+if isEditingLayout { menuView.isHidden = true }
+}
+func updateEditVisuals() {
+btnEdit.setTitle(isEditingLayout ? "Done Moving Buttons" : "Customize Layout", for: .normal)
+for (_, v) in allControls {
+v.layer.borderColor = isEditingLayout ? UIColor.systemYellow.cgColor : UIColor.white.withAlphaComponent(0.55).cgColor
+}
+}
+@objc func switchMode() {
+isDpad.toggle()
+btnMode.setTitle(isDpad ? "Mode: D-PAD (Tap to Switch)" : "Mode: JOYSTICK (Tap to Switch)", for: .normal)
+for b in dpadButtons { b.isHidden = !isDpad }
+joyBase.isHidden = isDpad
+}
+@objc func toggleJoyJump() {
+joyJump.toggle()
+btnJoyJump.setTitle("Joy Jump: (joyJump ? "ON" : "OFF")", for: .normal)
+}
+@objc func toggleJoyDrop() {
+joyDrop.toggle()
+btnJoyDrop.setTitle("Joy Drop: (joyDrop ? "ON" : "OFF")", for: .normal)
+}
+@objc func offsetMinus() {
+sideOffset = max(-20, sideOffset - 6)
+customOrigins.removeAll()
+applyOffsets()
+}
+@objc func offsetPlus() {
+sideOffset = min(60, sideOffset + 6)
+customOrigins.removeAll()
+applyOffsets()
+}
+@objc func resetLayout() {
+sideOffset = 0
+customOrigins.removeAll()
+applyOffsets()
+}
+func applyOffsets() {
+lblOffset.text = "Side Offset: (Int(sideOffset))px"
+let midX = view.bounds.width / 2
+for (id, def) in defaultFrames {
+guard let v = allControls[id] else { continue }
+var f = def
+if def.origin.x < midX { f.origin.x += sideOffset }
+else { f.origin.x -= sideOffset }
+v.frame = f
+}
+}
+@objc func handleDrag(_ g: UIPanGestureRecognizer) {
+guard isEditingLayout, let v = g.view else { return }
+let t = g.translation(in: padView)
+v.center = CGPoint(x: v.center.x + t.x, y: v.center.y + t.y)
+g.setTranslation(.zero, in: padView)
+if let id = v.accessibilityIdentifier { customOrigins[id] = v.frame.origin }
+}
+@objc func handleJoyOrDrag(_ g: UIPanGestureRecognizer) {
+if isEditingLayout {
+handleDrag(g)
+return
+}
+let loc = g.location(in: joyBase)
+let center = CGPoint(x: joyBase.bounds.width / 2, y: joyBase.bounds.height / 2)
+if g.state == .began || g.state == .changed {
+var dx = loc.x - center.x
+var dy = loc.y - center.y
+let dist = hypot(dx, dy)
+if dist > 38 {
+dx = (dx / dist) * 38
+dy = (dy / dist) * 38
+}
+joyKnob.center = CGPoint(x: center.x + dx, y: center.y + dy)
+setJoyDir("a", on: dx < -14, k: "a", cd: "KeyA", kc: 65)
+setJoyDir("d", on: dx > 14, k: "d", cd: "KeyD", kc: 68)
+setJoyDir("w", on: joyJump && dy < -22, k: "w", cd: "KeyW", kc: 87)
+setJoyDir("s", on: joyDrop && dy > 22, k: "s", cd: "KeyS", kc: 83)
+} else {
+joyKnob.center = center
+setJoyDir("a", on: false, k: "a", cd: "KeyA", kc: 65)
+setJoyDir("d", on: false, k: "d", cd: "KeyD", kc: 68)
+setJoyDir("w", on: false, k: "w", cd: "KeyW", kc: 87)
+setJoyDir("s", on: false, k: "s", cd: "KeyS", kc: 83)
+}
+}
+func setJoyDir(_ id: String, on: Bool, k: String, cd: String, kc: Int) {
+if joyStates[id] == on { return }
+joyStates[id] = on
+sendGameKey(key: k, code: cd, keyCode: kc, isDown: on)
+}
+@objc func toggleChat() {
+chatBar.isHidden.toggle()
+if !chatBar.isHidden {
+chatField.becomeFirstResponder()
+} else {
+chatField.resignFirstResponder()
+}
+}
+func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+sendChatAction()
+return true
+}
+@objc func sendChatAction() {
+let txt = chatField.text ?? ""
+chatField.text = ""
+chatField.resignFirstResponder()
+chatBar.isHidden = true
+guard !txt.isEmpty else { return }
+let escaped = txt.replacingOccurrences(of: "\", with: "\\").replacingOccurrences(of: "'", with: "\'")
+let js = """
+(function(){
+function sendIn(win){
+try{
+var c = win.document.querySelector('canvas');
+if(c){
+var r = c.getBoundingClientRect();
+var cx = r.left + r.width * 0.14, cy = r.top + r.height * 0.95;
+['mousemove','mousedown','mouseup','click'].forEach(function(tp){
+c.dispatchEvent(new win.MouseEvent(tp,{bubbles:true,cancelable:true,view:win,clientX:cx,clientY:cy,button:0}));
+});
+setTimeout(function(){
+var gi = win.document.querySelector('input,textarea');
+var tgt = gi || c;
+tgt.focus();
+if(gi) gi.value = '(escaped)';
+try{ win.document.execCommand('insertText', false, '(escaped)'); }catch(e){}
+tgt.dispatchEvent(new win.InputEvent('input',{data:'(escaped)',inputType:'insertText',bubbles:true}));
+setTimeout(function(){
+['keydown','keyup'].forEach(function(tp){
+var ev = new win.KeyboardEvent(tp,{key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true});
+tgt.dispatchEvent(ev);
+win.document.dispatchEvent(ev);
+});
+c.focus();
+}, 80);
+}, 150);
+}
+}catch(e){}
+try{
+var fs = win.document.querySelectorAll('iframe');
+for(var i=0;i<fs.length;i++) sendIn(fs[i].contentWindow);
+}catch(e){}
+}
+sendIn(window);
+})();
+"""
+webView.evaluateJavaScript(js, completionHandler: nil)
+}
+}
+class PassthroughView: UIView {
+override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+let hit = super.hitTest(point, with: event)
+return hit == self ? nil : hit
+}
+}
+class GamePadButton: UIButton {
+var keyChar = ""
+var keyCodeStr = ""
+var keyCodeInt = 0
+var onKey: ((String, String, Int, Bool) -> Void)?
+override func touchesBegan(_ touches: Set, with event: UIEvent?) {
+super.touchesBegan(touches, with: event)
+alpha = 0.65
+onKey?(keyChar, keyCodeStr, keyCodeInt, true)
+}
+override func touchesEnded(_ touches: Set, with event: UIEvent?) {
+super.touchesEnded(touches, with: event)
+alpha = 1.0
+onKey?(keyChar, keyCodeStr, keyCodeInt, false)
+}
+override func touchesCancelled(_ touches: Set, with event: UIEvent?) {
+super.touchesCancelled(touches, with: event)
+alpha = 1.0
+onKey?(keyChar, keyCodeStr, keyCodeInt, false)
 }
 }
