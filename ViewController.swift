@@ -5,8 +5,8 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var webView: WKWebView!
     let gameURL = "https://helmet-heroes.com"
 
-    var padView: MultiTouchPadView!
-    var joyBase: UIView!
+    var padView: PassthroughView!
+    var joyBase: JoystickControl!
     var joyKnob: UIView!
     var menuView: UIView!
     var chatBar: UIView!
@@ -21,8 +21,8 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var btnTog: UIButton!
 
     var dpadButtons: [GamePadButton] = []
-    var allButtons: [GamePadButton] = []
     var allControls: [String: UIView] = [:]
+    var allDragGestures: [UIPanGestureRecognizer] = []
     var defaultFrames: [String: CGRect] = [:]
     var customOrigins: [String: CGPoint] = [:]
 
@@ -138,19 +138,25 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         }
     }
 
+    func attachDragGesture(to view: UIView) {
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(handleDrag))
+        pan.isEnabled = false
+        view.addGestureRecognizer(pan)
+        allDragGestures.append(pan)
+    }
+
     func setupNativeControllers() {
         let w = view.bounds.width
         let h = view.bounds.height
 
-        padView = MultiTouchPadView(frame: view.bounds)
+        padView = PassthroughView(frame: view.bounds)
         padView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        padView.owner = self
         view.addSubview(padView)
 
         let specs: [(id: String, title: String, rect: CGRect, bg: UIColor, round: Bool, isDp: Bool, k: String, cd: String, kc: Int)] = [
             ("dp_u", "UP", CGRect(x: 84, y: h - 200, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "w", "KeyW", 87),
-            ("dp_d", "DN", CGRect(x: 84, y: h - 100, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "s", "KeyS", 83),
-            ("dp_l", "LT", CGRect(x: 34, y: h - 150, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "a", "KeyA", 65),
+("dp_d", "DN", CGRect(x: 84, y: h - 100, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "s", "KeyS", 83),
+("dp_l", "LT", CGRect(x: 34, y: h - 150, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "a", "KeyA", 65),
 ("dp_r", "RT", CGRect(x: 134, y: h - 150, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "d", "KeyD", 68),
 ("hp", "HP", CGRect(x: 38, y: h - 262, width: 46, height: 46), UIColor(red: 0.2, green: 0.75, blue: 0.35, alpha: 0.48), true, false, ",", "Comma", 188),
 ("pet", "PET", CGRect(x: 94, y: h - 262, width: 46, height: 46), UIColor(red: 0.9, green: 0.55, blue: 0.15, alpha: 0.48), true, false, ".", "Period", 190),
@@ -176,10 +182,11 @@ btn.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
 btn.keyChar = sp.k
 btn.keyCodeStr = sp.cd
 btn.keyCodeInt = sp.kc
-btn.isUserInteractionEnabled = false
+btn.addTarget(self, action: #selector(btnDown), for: .touchDown)
+btn.addTarget(self, action: #selector(btnUp), for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
 btn.accessibilityIdentifier = sp.id
+attachDragGesture(to: btn)
 padView.addSubview(btn)
-allButtons.append(btn)
 allControls[sp.id] = btn
 defaultFrames[sp.id] = sp.rect
 if sp.isDp { dpadButtons.append(btn) }
@@ -193,20 +200,24 @@ btnRun.backgroundColor = UIColor(white: 0.12, alpha: 0.55)
 btnRun.layer.cornerRadius = 22
 btnRun.layer.borderWidth = 2
 btnRun.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
-btnRun.isUserInteractionEnabled = false
 btnRun.accessibilityIdentifier = "run"
+btnRun.addTarget(self, action: #selector(toggleAutoRun), for: .touchUpInside)
+attachDragGesture(to: btnRun)
 padView.addSubview(btnRun)
 allControls["run"] = btnRun
 defaultFrames["run"] = runRect
 let jbRect = CGRect(x: 40, y: h - 186, width: 124, height: 124)
-joyBase = UIView(frame: jbRect)
+joyBase = JoystickControl(frame: jbRect)
 joyBase.backgroundColor = UIColor(white: 0.1, alpha: 0.45)
 joyBase.layer.cornerRadius = 62
 joyBase.layer.borderWidth = 2
 joyBase.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
 joyBase.isHidden = true
-joyBase.isUserInteractionEnabled = false
 joyBase.accessibilityIdentifier = "joy"
+joyBase.onUpdate = { [weak self] loc, active in
+self?.updateJoystick(loc: loc, active: active)
+}
+attachDragGesture(to: joyBase)
 padView.addSubview(joyBase)
 allControls["joy"] = joyBase
 defaultFrames["joy"] = jbRect
@@ -229,13 +240,15 @@ view.addSubview(btnChat)
 setupMenu(w: w, h: h)
 setupChatBar(w: w)
 }
-func toggleAutoRun() {
+@objc func toggleAutoRun() {
+guard !isEditingLayout else { return }
 autoRun.toggle()
 btnRun.backgroundColor = autoRun ? UIColor(red: 0.95, green: 0.65, blue: 0.1, alpha: 0.85) : UIColor(white: 0.12, alpha: 0.55)
 btnRun.layer.borderColor = autoRun ? UIColor.systemYellow.cgColor : UIColor.white.withAlphaComponent(0.55).cgColor
 btnRun.setTitle(autoRun ? "RUN:ON" : "RUN", for: .normal)
 }
-func triggerBtnDown(_ sender: GamePadButton) {
+@objc func btnDown(_ sender: GamePadButton) {
+guard !isEditingLayout else { return }
 sender.alpha = 0.65
 if autoRun && (sender.keyChar == "a" || sender.keyChar == "d") {
 sendGameRun(key: sender.keyChar, code: sender.keyCodeStr, keyCode: sender.keyCodeInt)
@@ -243,8 +256,9 @@ return
 }
 sendGameKey(key: sender.keyChar, code: sender.keyCodeStr, keyCode: sender.keyCodeInt, isDown: true)
 }
-func triggerBtnUp(_ sender: GamePadButton) {
+@objc func btnUp(_ sender: GamePadButton) {
 sender.alpha = 1.0
+guard !isEditingLayout else { return }
 sendGameKey(key: sender.keyChar, code: sender.keyCodeStr, keyCode: sender.keyCodeInt, isDown: false)
 }
 func makeTopPill(title: String, x: CGFloat) -> UIButton {
@@ -362,6 +376,9 @@ sendStopAllDirections()
 }
 func updateEditVisuals() {
 btnEdit.setTitle(isEditingLayout ? "Done Moving Buttons" : "Customize Layout", for: .normal)
+for g in allDragGestures {
+g.isEnabled = isEditingLayout
+}
 for (id, v) in allControls {
 if id == "run" && autoRun {
 v.layer.borderColor = UIColor.systemYellow.cgColor
@@ -412,11 +429,19 @@ else { f.origin.x -= sideOffset }
 v.frame = f
 }
 }
-func updateJoystick(locInBase: CGPoint, active: Bool) {
+@objc func handleDrag(_ g: UIPanGestureRecognizer) {
+guard isEditingLayout, let v = g.view else { return }
+let t = g.translation(in: padView)
+v.center = CGPoint(x: v.center.x + t.x, y: v.center.y + t.y)
+g.setTranslation(.zero, in: padView)
+if let id = v.accessibilityIdentifier { customOrigins[id] = v.frame.origin }
+}
+func updateJoystick(loc: CGPoint, active: Bool) {
+guard !isEditingLayout else { return }
 let center = CGPoint(x: joyBase.bounds.width / 2, y: joyBase.bounds.height / 2)
 if active {
-var dx = locInBase.x - center.x
-var dy = locInBase.y - center.y
+var dx = loc.x - center.x
+var dy = loc.y - center.y
 let dist = hypot(dx, dy)
 if dist > 38 {
 dx = (dx / dist) * 38
@@ -479,116 +504,31 @@ postToAllFrames(jsonPayload: json)
 }
 }
 }
-class MultiTouchPadView: UIView {
-weak var owner: ViewController?
-var joyTouch: UITouch?
-var btnTouches: [UITouch: GamePadButton] = [:]
-var dragTouches: [UITouch: UIView] = [:]
-override init(frame: CGRect) {
-super.init(frame: frame)
-isMultipleTouchEnabled = true
-backgroundColor = .clear
-}
-required init?(coder: NSCoder) {
-fatalError("init(coder:) has not been implemented")
-}
+class PassthroughView: UIView {
 override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-guard let o = owner, !isHidden else { return nil }
-for (_, v) in o.allControls {
-if !v.isHidden && v.frame.insetBy(dx: -8, dy: -8).contains(point) {
-return self
-}
-}
-return nil
-}
-override func touchesBegan(_ touches: Set, with event: UIEvent?) {
-guard let o = owner else { return }
-for t in touches {
-let p = t.location(in: self)
-if o.isEditingLayout {
-for (_, v) in o.allControls {
-if !v.isHidden && v.frame.contains(p) {
-dragTouches[t] = v
-break
-}
-}
-continue
-}
-if !o.isDpad && !o.joyBase.isHidden && joyTouch == nil {
-if o.joyBase.frame.insetBy(dx: -16, dy: -16).contains(p) {
-joyTouch = t
-o.updateJoystick(locInBase: t.location(in: o.joyBase), active: true)
-continue
-}
-}
-if o.btnRun.frame.contains(p) {
-o.toggleAutoRun()
-continue
-}
-for b in o.allButtons {
-if !b.isHidden && b.frame.insetBy(dx: -4, dy: -4).contains(p) {
-btnTouches[t] = b
-o.triggerBtnDown(b)
-break
-}
-}
-}
-}
-override func touchesMoved(_ touches: Set, with event: UIEvent?) {
-guard let o = owner else { return }
-for t in touches {
-if let v = dragTouches[t] {
-let p = t.location(in: self)
-let prev = t.previousLocation(in: self)
-v.center = CGPoint(x: v.center.x + (p.x - prev.x), y: v.center.y + (p.y - prev.y))
-if let id = v.accessibilityIdentifier { o.customOrigins[id] = v.frame.origin }
-continue
-}
-if t == joyTouch {
-o.updateJoystick(locInBase: t.location(in: o.joyBase), active: true)
-continue
-}
-if let oldBtn = btnTouches[t] {
-let p = t.location(in: self)
-if !oldBtn.frame.insetBy(dx: -10, dy: -10).contains(p) {
-o.triggerBtnUp(oldBtn)
-btnTouches.removeValue(forKey: t)
-for b in o.allButtons {
-if !b.isHidden && b.frame.contains(p) {
-btnTouches[t] = b
-o.triggerBtnDown(b)
-break
-}
-}
-}
-}
-}
-}
-override func touchesEnded(_ touches: Set, with event: UIEvent?) {
-finishTouches(touches)
-}
-override func touchesCancelled(_ touches: Set, with event: UIEvent?) {
-finishTouches(touches)
-}
-func finishTouches(_ touches: Set) {
-guard let o = owner else { return }
-for t in touches {
-dragTouches.removeValue(forKey: t)
-if t == joyTouch {
-joyTouch = nil
-o.updateJoystick(locInBase: .zero, active: false)
-}
-if let b = btnTouches.removeValue(forKey: t) {
-o.triggerBtnUp(b)
-}
-}
-if joyTouch == nil && btnTouches.isEmpty {
-o.sendStopAllDirections()
-}
+let hit = super.hitTest(point, with: event)
+return hit == self ? nil : hit
 }
 }
 class GamePadButton: UIButton {
 var keyChar = ""
 var keyCodeStr = ""
 var keyCodeInt = 0
+}
+class JoystickControl: UIControl {
+var onUpdate: ((CGPoint, Bool) -> Void)?
+override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+onUpdate?(touch.location(in: self), true)
+return true
+}
+override func continueTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+onUpdate?(touch.location(in: self), true)
+return true
+}
+override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
+onUpdate?(.zero, false)
+}
+override func cancelTracking(with event: UIEvent?) {
+onUpdate?(.zero, false)
+}
 }
