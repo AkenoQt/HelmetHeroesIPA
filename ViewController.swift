@@ -5,8 +5,8 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var webView: WKWebView!
     let gameURL = "https://helmet-heroes.com"
 
-    var padView: UIView!
-    var joyBase: JoystickControl!
+    var padView: MultiTouchPadView!
+    var joyBase: UIView!
     var joyKnob: UIView!
     var menuView: UIView!
     var chatBar: UIView!
@@ -20,7 +20,8 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var lblOffset: UILabel!
     var btnTog: UIButton!
 
-    var dpadButtons: [UIView] = []
+    var dpadButtons: [GamePadButton] = []
+    var allButtons: [GamePadButton] = []
     var allControls: [String: UIView] = [:]
     var defaultFrames: [String: CGRect] = [:]
     var customOrigins: [String: CGPoint] = [:]
@@ -81,14 +82,17 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         var js = "(function(){function fixMain(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='\(c1)';document.head.appendChild(s);}}"
         js += "if(window.self===window.top){fixMain();setInterval(fixMain,1000);return;}"
         js += "function fixCanvas(){var c=document.querySelector('canvas');if(!c){setTimeout(fixCanvas,500);return;}if(!document.getElementById('hh-css2')){var s=document.createElement('style');s.id='hh-css2';s.textContent='\(c2)';document.head.appendChild(s);}"
-        js += "if(!window.hhBound){window.hhBound=true;"
+        js += "if(!window.hhBound){window.hhBound=true;window.hhT1=null;window.hhT2=null;window.hhHeld={};window.hhWasMoving=false;"
+        js += "function clearRun(){if(window.hhT1){clearTimeout(window.hhT1);window.hhT1=null;}if(window.hhT2){clearTimeout(window.hhT2);window.hhT2=null;}}"
         js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
         js += "c.addEventListener('touchstart',function(e){if(e.changedTouches.length>0){var x=e.changedTouches[0].clientX,y=e.changedTouches[0].clientY;fm('mousemove',x,y);setTimeout(function(){fm('mousedown',x,y);setTimeout(function(){fm('mouseup',x,y);fm('click',x,y);},40);},40);}},{passive:true});"
         js += "function fk(k,cd,kc,tp){var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,which:kc,bubbles:true,cancelable:true});c.dispatchEvent(ev);document.dispatchEvent(ev);window.dispatchEvent(ev);}"
+        js += "setInterval(function(){if(!window.hhHeld['a']&&!window.hhHeld['d']&&window.hhWasMoving){window.hhWasMoving=false;clearRun();fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');}},100);"
         js += "window.addEventListener('message',function(e){var d=e.data;if(!d||!d.hh)return;"
-        js += "if(d.hh==='key'){if(d.tp==='keydown')c.focus();fk(d.k,d.cd,d.kc,d.tp);}"
-        js += "if(d.hh==='run'){c.focus();fk(d.k,d.cd,d.kc,'keydown');setTimeout(function(){fk(d.k,d.cd,d.kc,'keyup');setTimeout(function(){fk(d.k,d.cd,d.kc,'keydown');},35);},35);}"
-        js += "if(d.hh==='chat'&&d.msg){var r=c.getBoundingClientRect(),cx=r.left+r.width*0.18,cy=r.top+r.height*0.955;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);setTimeout(function(){var gi=document.querySelector('input,textarea');var tgt=gi||c;tgt.focus();if(gi)gi.value=d.msg;for(var i=0;i<d.msg.length;i++){var ch=d.msg[i],cc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),cc,'keydown');fk(ch,'Key'+ch.toUpperCase(),cc,'keypress');fk(ch,'Key'+ch.toUpperCase(),cc,'keyup');}try{document.execCommand('insertText',false,d.msg);}catch(err){}tgt.dispatchEvent(new InputEvent('input',{data:d.msg,inputType:'insertText',bubbles:true}));setTimeout(function(){fk('Enter','Enter',13,'keydown');fk('Enter','Enter',13,'keypress');fk('Enter','Enter',13,'keyup');c.focus();},120);},180);}"
+        js += "if(d.hh==='key'){if(d.tp==='keydown'){window.hhHeld[d.k]=true;if(d.k==='a'||d.k==='d')window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');}else{window.hhHeld[d.k]=false;if(d.k==='a'||d.k==='d')clearRun();fk(d.k,d.cd,d.kc,'keyup');}}"
+        js += "if(d.hh==='run'){clearRun();window.hhHeld[d.k]=true;window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');window.hhT1=setTimeout(function(){if(!window.hhHeld[d.k]){fk(d.k,d.cd,d.kc,'keyup');return;}fk(d.k,d.cd,d.kc,'keyup');window.hhT2=setTimeout(function(){if(window.hhHeld[d.k])fk(d.k,d.cd,d.kc,'keydown');},32);},32);}"
+        js += "if(d.hh==='stopall'){clearRun();window.hhHeld={};window.hhWasMoving=false;fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');fk('w','KeyW',87,'keyup');fk('s','KeyS',83,'keyup');}"
+        js += "if(d.hh==='chat'&&d.msg){c.focus();fk('Enter','Enter',13,'keydown');fk('Enter','Enter',13,'keyup');var r=c.getBoundingClientRect(),cx=r.left+r.width*0.14,cy=r.top+r.height*0.985;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);setTimeout(function(){var gi=document.querySelector('input,textarea');var tgt=gi||c;tgt.focus();if(gi)gi.value=d.msg;for(var i=0;i<d.msg.length;i++){var ch=d.msg[i],cc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),cc,'keydown');fk(ch,'Key'+ch.toUpperCase(),cc,'keypress');fk(ch,'Key'+ch.toUpperCase(),cc,'keyup');}try{document.execCommand('insertText',false,d.msg);}catch(err){}tgt.dispatchEvent(new InputEvent('input',{data:d.msg,inputType:'insertText',bubbles:true}));setTimeout(function(){fk('Enter','Enter',13,'keydown');fk('Enter','Enter',13,'keypress');fk('Enter','Enter',13,'keyup');c.focus();},150);},220);}"
         js += "});}}"
         js += "fixCanvas();})();"
         return js
@@ -126,29 +130,36 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         }
     }
 
+    func sendStopAllDirections() {
+        let dict: [String: Any] = ["hh": "stopall"]
+        if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
+           let json = String(data: data, encoding: .utf8) {
+            postToAllFrames(jsonPayload: json)
+        }
+    }
+
     func setupNativeControllers() {
         let w = view.bounds.width
         let h = view.bounds.height
 
-        padView = PassthroughView(frame: view.bounds)
+        padView = MultiTouchPadView(frame: view.bounds)
         padView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        padView.owner = self
         view.addSubview(padView)
 
         let specs: [(id: String, title: String, rect: CGRect, bg: UIColor, round: Bool, isDp: Bool, k: String, cd: String, kc: Int)] = [
             ("dp_u", "UP", CGRect(x: 84, y: h - 200, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "w", "KeyW", 87),
             ("dp_d", "DN", CGRect(x: 84, y: h - 100, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "s", "KeyS", 83),
             ("dp_l", "LT", CGRect(x: 34, y: h - 150, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "a", "KeyA", 65),
-            ("dp_r", "RT", CGRect(x: 134, y: h - 150, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "d", "KeyD", 68),
-
-            ("hp", "HP", CGRect(x: 38, y: h - 262, width: 46, height: 46), UIColor(red: 0.2, green: 0.75, blue: 0.35, alpha: 0.48), true, false, ",", "Comma", 188),
-            ("pet", "PET", CGRect(x: 94, y: h - 262, width: 46, height: 46), UIColor(red: 0.9, green: 0.55, blue: 0.15, alpha: 0.48), true, false, ".", "Period", 190),
-            ("swp", "SWAP", CGRect(x: 150, y: h - 262, width: 46, height: 46), UIColor(red: 0.65, green: 0.35, blue: 0.9, alpha: 0.48), true, false, "q", "KeyQ", 81),
-            ("emo", "EMO", CGRect(x: 206, y: h - 262, width: 46, height: 46), UIColor(white: 0.12, alpha: 0.52), true, false, "v", "KeyV", 86),
-
-            ("atk", "ATK", CGRect(x: w - 100, y: h - 132, width: 76, height: 76), UIColor(red: 0.9, green: 0.25, blue: 0.25, alpha: 0.48), true, false, " ", "Space", 32),
-            ("jmp", "JUMP", CGRect(x: w - 92, y: h - 208, width: 62, height: 62), UIColor(red: 0.25, green: 0.65, blue: 0.95, alpha: 0.48), true, false, "w", "KeyW", 87),
-            ("b1", "1", CGRect(x: w - 164, y: h - 112, width: 52, height: 52), UIColor(white: 0.12, alpha: 0.52), true, false, "n", "KeyN", 78),
-            ("b2", "2", CGRect(x: w - 156, y: h - 178, width: 52, height: 52), UIColor(white: 0.12, alpha: 0.52), true, false, "m", "KeyM", 77),
+("dp_r", "RT", CGRect(x: 134, y: h - 150, width: 48, height: 48), UIColor(white: 0.1, alpha: 0.55), false, true, "d", "KeyD", 68),
+("hp", "HP", CGRect(x: 38, y: h - 262, width: 46, height: 46), UIColor(red: 0.2, green: 0.75, blue: 0.35, alpha: 0.48), true, false, ",", "Comma", 188),
+("pet", "PET", CGRect(x: 94, y: h - 262, width: 46, height: 46), UIColor(red: 0.9, green: 0.55, blue: 0.15, alpha: 0.48), true, false, ".", "Period", 190),
+("swp", "SWAP", CGRect(x: 150, y: h - 262, width: 46, height: 46), UIColor(red: 0.65, green: 0.35, blue: 0.9, alpha: 0.48), true, false, "q", "KeyQ", 81),
+("emo", "EMO", CGRect(x: 206, y: h - 262, width: 46, height: 46), UIColor(white: 0.12, alpha: 0.52), true, false, "v", "KeyV", 86),
+("atk", "ATK", CGRect(x: w - 100, y: h - 132, width: 76, height: 76), UIColor(red: 0.9, green: 0.25, blue: 0.25, alpha: 0.48), true, false, " ", "Space", 32),
+("jmp", "JUMP", CGRect(x: w - 92, y: h - 208, width: 62, height: 62), UIColor(red: 0.25, green: 0.65, blue: 0.95, alpha: 0.48), true, false, "w", "KeyW", 87),
+("b1", "1", CGRect(x: w - 164, y: h - 112, width: 52, height: 52), UIColor(white: 0.12, alpha: 0.52), true, false, "n", "KeyN", 78),
+("b2", "2", CGRect(x: w - 156, y: h - 178, width: 52, height: 52), UIColor(white: 0.12, alpha: 0.52), true, false, "m", "KeyM", 77),
 ("b3", "3", CGRect(x: w - 218, y: h - 132, width: 50, height: 50), UIColor(white: 0.12, alpha: 0.52), true, false, "b", "KeyB", 66),
 ("loot", "LOOT", CGRect(x: w - 148, y: h - 236, width: 46, height: 46), UIColor(white: 0.12, alpha: 0.52), true, false, "e", "KeyE", 69),
 ("talk", "TALK", CGRect(x: w - 202, y: h - 196, width: 46, height: 46), UIColor(red: 0.9, green: 0.78, blue: 0.2, alpha: 0.48), true, false, "f", "KeyF", 70)
@@ -165,12 +176,10 @@ btn.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
 btn.keyChar = sp.k
 btn.keyCodeStr = sp.cd
 btn.keyCodeInt = sp.kc
-btn.addTarget(self, action: #selector(btnDown), for: .touchDown)
-btn.addTarget(self, action: #selector(btnUp), for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
-let pan = UIPanGestureRecognizer(target: self, action: #selector(handleDrag))
-btn.addGestureRecognizer(pan)
+btn.isUserInteractionEnabled = false
 btn.accessibilityIdentifier = sp.id
 padView.addSubview(btn)
+allButtons.append(btn)
 allControls[sp.id] = btn
 defaultFrames[sp.id] = sp.rect
 if sp.isDp { dpadButtons.append(btn) }
@@ -184,27 +193,20 @@ btnRun.backgroundColor = UIColor(white: 0.12, alpha: 0.55)
 btnRun.layer.cornerRadius = 22
 btnRun.layer.borderWidth = 2
 btnRun.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
+btnRun.isUserInteractionEnabled = false
 btnRun.accessibilityIdentifier = "run"
-btnRun.addTarget(self, action: #selector(toggleAutoRun), for: .touchUpInside)
-let rPan = UIPanGestureRecognizer(target: self, action: #selector(handleDrag))
-btnRun.addGestureRecognizer(rPan)
 padView.addSubview(btnRun)
 allControls["run"] = btnRun
 defaultFrames["run"] = runRect
 let jbRect = CGRect(x: 40, y: h - 186, width: 124, height: 124)
-joyBase = JoystickControl(frame: jbRect)
+joyBase = UIView(frame: jbRect)
 joyBase.backgroundColor = UIColor(white: 0.1, alpha: 0.45)
 joyBase.layer.cornerRadius = 62
 joyBase.layer.borderWidth = 2
 joyBase.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
 joyBase.isHidden = true
+joyBase.isUserInteractionEnabled = false
 joyBase.accessibilityIdentifier = "joy"
-joyBase.onUpdate = { [weak self] loc, active in
-self?.updateJoystick(loc: loc, active: active)
-}
-let jDrag = UIPanGestureRecognizer(target: self, action: #selector(handleJoyDragOnly))
-jDrag.cancelsTouchesInView = false
-joyBase.addGestureRecognizer(jDrag)
 padView.addSubview(joyBase)
 allControls["joy"] = joyBase
 defaultFrames["joy"] = jbRect
@@ -227,15 +229,13 @@ view.addSubview(btnChat)
 setupMenu(w: w, h: h)
 setupChatBar(w: w)
 }
-@objc func toggleAutoRun() {
-guard !isEditingLayout else { return }
+func toggleAutoRun() {
 autoRun.toggle()
 btnRun.backgroundColor = autoRun ? UIColor(red: 0.95, green: 0.65, blue: 0.1, alpha: 0.85) : UIColor(white: 0.12, alpha: 0.55)
 btnRun.layer.borderColor = autoRun ? UIColor.systemYellow.cgColor : UIColor.white.withAlphaComponent(0.55).cgColor
 btnRun.setTitle(autoRun ? "RUN:ON" : "RUN", for: .normal)
 }
-@objc func btnDown(_ sender: GamePadButton) {
-guard !isEditingLayout else { return }
+func triggerBtnDown(_ sender: GamePadButton) {
 sender.alpha = 0.65
 if autoRun && (sender.keyChar == "a" || sender.keyChar == "d") {
 sendGameRun(key: sender.keyChar, code: sender.keyCodeStr, keyCode: sender.keyCodeInt)
@@ -243,9 +243,8 @@ return
 }
 sendGameKey(key: sender.keyChar, code: sender.keyCodeStr, keyCode: sender.keyCodeInt, isDown: true)
 }
-@objc func btnUp(_ sender: GamePadButton) {
+func triggerBtnUp(_ sender: GamePadButton) {
 sender.alpha = 1.0
-guard !isEditingLayout else { return }
 sendGameKey(key: sender.keyChar, code: sender.keyCodeStr, keyCode: sender.keyCodeInt, isDown: false)
 }
 func makeTopPill(title: String, x: CGFloat) -> UIButton {
@@ -351,11 +350,15 @@ menuView.isHidden = true
 padVisible.toggle()
 padView.isHidden = !padVisible
 btnTog.alpha = padVisible ? 1.0 : 0.45
+if !padVisible { sendStopAllDirections() }
 }
 @objc func toggleEditLayout() {
 isEditingLayout.toggle()
 updateEditVisuals()
-if isEditingLayout { menuView.isHidden = true }
+if isEditingLayout {
+menuView.isHidden = true
+sendStopAllDirections()
+}
 }
 func updateEditVisuals() {
 btnEdit.setTitle(isEditingLayout ? "Done Moving Buttons" : "Customize Layout", for: .normal)
@@ -372,6 +375,8 @@ isDpad.toggle()
 btnMode.setTitle(isDpad ? "Mode: D-PAD (Tap to Switch)" : "Mode: JOYSTICK (Tap to Switch)", for: .normal)
 for b in dpadButtons { b.isHidden = !isDpad }
 joyBase.isHidden = isDpad
+joyStates = ["w": false, "a": false, "s": false, "d": false]
+sendStopAllDirections()
 }
 @objc func toggleJoyJump() {
 joyJump.toggle()
@@ -407,24 +412,11 @@ else { f.origin.x -= sideOffset }
 v.frame = f
 }
 }
-@objc func handleDrag(_ g: UIPanGestureRecognizer) {
-guard isEditingLayout, let v = g.view else { return }
-let t = g.translation(in: padView)
-v.center = CGPoint(x: v.center.x + t.x, y: v.center.y + t.y)
-g.setTranslation(.zero, in: padView)
-if let id = v.accessibilityIdentifier { customOrigins[id] = v.frame.origin }
-}
-@objc func handleJoyDragOnly(_ g: UIPanGestureRecognizer) {
-if isEditingLayout {
-handleDrag(g)
-}
-}
-func updateJoystick(loc: CGPoint, active: Bool) {
-guard !isEditingLayout else { return }
+func updateJoystick(locInBase: CGPoint, active: Bool) {
 let center = CGPoint(x: joyBase.bounds.width / 2, y: joyBase.bounds.height / 2)
 if active {
-var dx = loc.x - center.x
-var dy = loc.y - center.y
+var dx = locInBase.x - center.x
+var dy = locInBase.y - center.y
 let dist = hypot(dx, dy)
 if dist > 38 {
 dx = (dx / dist) * 38
@@ -437,10 +429,8 @@ setJoyDir("w", on: joyJump && dy < -22, k: "w", cd: "KeyW", kc: 87)
 setJoyDir("s", on: joyDrop && dy > 22, k: "s", cd: "KeyS", kc: 83)
 } else {
 joyKnob.center = center
-setJoyDir("a", on: false, k: "a", cd: "KeyA", kc: 65)
-setJoyDir("d", on: false, k: "d", cd: "KeyD", kc: 68)
-setJoyDir("w", on: false, k: "w", cd: "KeyW", kc: 87)
-setJoyDir("s", on: false, k: "s", cd: "KeyS", kc: 83)
+joyStates = ["w": false, "a": false, "s": false, "d": false]
+sendStopAllDirections()
 }
 }
 func setJoyDir(_ id: String, on: Bool, k: String, cd: String, kc: Int) {
@@ -489,31 +479,116 @@ postToAllFrames(jsonPayload: json)
 }
 }
 }
-class PassthroughView: UIView {
+class MultiTouchPadView: UIView {
+weak var owner: ViewController?
+var joyTouch: UITouch?
+var btnTouches: [UITouch: GamePadButton] = [:]
+var dragTouches: [UITouch: UIView] = [:]
+override init(frame: CGRect) {
+super.init(frame: frame)
+isMultipleTouchEnabled = true
+backgroundColor = .clear
+}
+required init?(coder: NSCoder) {
+fatalError("init(coder:) has not been implemented")
+}
 override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-let hit = super.hitTest(point, with: event)
-return hit == self ? nil : hit
+guard let o = owner, !isHidden else { return nil }
+for (_, v) in o.allControls {
+if !v.isHidden && v.frame.insetBy(dx: -8, dy: -8).contains(point) {
+return self
+}
+}
+return nil
+}
+override func touchesBegan(_ touches: Set, with event: UIEvent?) {
+guard let o = owner else { return }
+for t in touches {
+let p = t.location(in: self)
+if o.isEditingLayout {
+for (_, v) in o.allControls {
+if !v.isHidden && v.frame.contains(p) {
+dragTouches[t] = v
+break
+}
+}
+continue
+}
+if !o.isDpad && !o.joyBase.isHidden && joyTouch == nil {
+if o.joyBase.frame.insetBy(dx: -16, dy: -16).contains(p) {
+joyTouch = t
+o.updateJoystick(locInBase: t.location(in: o.joyBase), active: true)
+continue
+}
+}
+if o.btnRun.frame.contains(p) {
+o.toggleAutoRun()
+continue
+}
+for b in o.allButtons {
+if !b.isHidden && b.frame.insetBy(dx: -4, dy: -4).contains(p) {
+btnTouches[t] = b
+o.triggerBtnDown(b)
+break
+}
+}
+}
+}
+override func touchesMoved(_ touches: Set, with event: UIEvent?) {
+guard let o = owner else { return }
+for t in touches {
+if let v = dragTouches[t] {
+let p = t.location(in: self)
+let prev = t.previousLocation(in: self)
+v.center = CGPoint(x: v.center.x + (p.x - prev.x), y: v.center.y + (p.y - prev.y))
+if let id = v.accessibilityIdentifier { o.customOrigins[id] = v.frame.origin }
+continue
+}
+if t == joyTouch {
+o.updateJoystick(locInBase: t.location(in: o.joyBase), active: true)
+continue
+}
+if let oldBtn = btnTouches[t] {
+let p = t.location(in: self)
+if !oldBtn.frame.insetBy(dx: -10, dy: -10).contains(p) {
+o.triggerBtnUp(oldBtn)
+btnTouches.removeValue(forKey: t)
+for b in o.allButtons {
+if !b.isHidden && b.frame.contains(p) {
+btnTouches[t] = b
+o.triggerBtnDown(b)
+break
+}
+}
+}
+}
+}
+}
+override func touchesEnded(_ touches: Set, with event: UIEvent?) {
+finishTouches(touches)
+}
+override func touchesCancelled(_ touches: Set, with event: UIEvent?) {
+finishTouches(touches)
+}
+func finishTouches(_ touches: Set) {
+guard let o = owner else { return }
+for t in touches {
+dragTouches.removeValue(forKey: t)
+if t == joyTouch {
+joyTouch = nil
+o.updateJoystick(locInBase: .zero, active: false)
+}
+if let b = btnTouches.removeValue(forKey: t) {
+o.triggerBtnUp(b)
+}
+}
+if joyTouch == nil && btnTouches.isEmpty {
+o.sendStopAllDirections()
+}
 }
 }
 class GamePadButton: UIButton {
 var keyChar = ""
 var keyCodeStr = ""
 var keyCodeInt = 0
-}
-class JoystickControl: UIControl {
-var onUpdate: ((CGPoint, Bool) -> Void)?
-override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
-onUpdate?(touch.location(in: self), true)
-return true
-}
-override func continueTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
-onUpdate?(touch.location(in: self), true)
-return true
-}
-override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
-onUpdate?(.zero, false)
-}
-override func cancelTracking(with event: UIEvent?) {
-onUpdate?(.zero, false)
-}
 }
