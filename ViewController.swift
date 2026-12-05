@@ -9,6 +9,8 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var joyBase: JoystickControl!
     var joyKnob: UIView!
     var menuView: UIView!
+    var editBar: UIView!
+    var lblSelectedBtn: UILabel!
     var chatBar: UIView!
     var chatField: UITextField!
 
@@ -19,15 +21,17 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var btnJoyJump: UIButton!
     var btnJoyDrop: UIButton!
     var lblOffset: UILabel!
-    var lblScale: UILabel!
     var btnTog: UIButton!
     var btnChatTop: UIButton!
 
     var dpadButtons: [GamePadButton] = []
     var allControls: [String: UIView] = [:]
     var allDragGestures: [UIPanGestureRecognizer] = []
+    var allSelectGestures: [UITapGestureRecognizer] = []
     var defaultFrames: [String: CGRect] = [:]
     var customOrigins: [String: CGPoint] = [:]
+    var customScales: [String: CGFloat] = [:]
+    var selectedControlId: String = "atk"
 
     var isDpad = true
     var autoRun = false
@@ -37,7 +41,6 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var isEditingLayout = false
     var padVisible = true
     var sideOffset: CGFloat = 0
-    var buttonScale: CGFloat = 1.0
     var joyStates: [String: Bool] = ["w": false, "a": false, "s": false, "d": false]
     var lastDirTime: [String: TimeInterval] = ["a": 0, "d": 0]
     var didSetupUI = false
@@ -145,8 +148,8 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
             "kc": keyCode,
             "tp": isDown ? "keydown" : "keyup"
         ]
-        if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
-           let json = String(data: data, encoding: .utf8) {
+if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
+let json = String(data: data, encoding: .utf8) {
 postToAllFrames(jsonPayload: json)
 }
 }
@@ -176,12 +179,16 @@ ud.set(joyJump, forKey: "hh_joyJump")
 ud.set(joyDrop, forKey: "hh_joyDrop")
 ud.set(liteMode, forKey: "hh_liteMode")
 ud.set(Double(sideOffset), forKey: "hh_sideOffset")
-ud.set(Double(buttonScale), forKey: "hh_buttonScale")
 var savedPoints: [String: [Double]] = [:]
 for (id, pt) in customOrigins {
 savedPoints[id] = [Double(pt.x), Double(pt.y)]
 }
 ud.set(savedPoints, forKey: "hh_customOrigins")
+var savedScales: [String: Double] = [:]
+for (id, sc) in customScales {
+savedScales[id] = Double(sc)
+}
+ud.set(savedScales, forKey: "hh_customScales")
 }
 func loadSavedLayout() {
 let ud = UserDefaults.standard
@@ -203,10 +210,12 @@ updateLiteBtnUI()
 if ud.object(forKey: "hh_sideOffset") != nil {
 sideOffset = CGFloat(ud.double(forKey: "hh_sideOffset"))
 }
-if ud.object(forKey: "hh_buttonScale") != nil {
-buttonScale = CGFloat(ud.double(forKey: "hh_buttonScale"))
+if let savedScales = ud.dictionary(forKey: "hh_customScales") as? [String: Double] {
+for (id, sc) in savedScales {
+customScales[id] = CGFloat(sc)
 }
-applyOffsetsAndScale()
+}
+applyOffsetsAndScales()
 if let savedPoints = ud.dictionary(forKey: "hh_customOrigins") as? [String: [Double]] {
 for (id, arr) in savedPoints {
 if arr.count == 2, let v = allControls[id] {
@@ -219,11 +228,15 @@ v.frame = f
 }
 }
 }
-func attachDragGesture(to view: UIView) {
+func attachEditGestures(to view: UIView) {
 let pan = UIPanGestureRecognizer(target: self, action: #selector(handleDrag))
 pan.isEnabled = false
 view.addGestureRecognizer(pan)
 allDragGestures.append(pan)
+let tap = UITapGestureRecognizer(target: self, action: #selector(handleSelectControl))
+tap.isEnabled = false
+view.addGestureRecognizer(tap)
+allSelectGestures.append(tap)
 }
 func setupNativeControllers() {
 let w = view.bounds.width
@@ -264,7 +277,7 @@ btn.keyCodeInt = sp.kc
 btn.addTarget(self, action: #selector(btnDown), for: .touchDown)
 btn.addTarget(self, action: #selector(btnUp), for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
 btn.accessibilityIdentifier = sp.id
-attachDragGesture(to: btn)
+attachEditGestures(to: btn)
 padView.addSubview(btn)
 allControls[sp.id] = btn
 defaultFrames[sp.id] = sp.rect
@@ -281,7 +294,7 @@ btnRun.layer.borderWidth = 2
 btnRun.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
 btnRun.accessibilityIdentifier = "run"
 btnRun.addTarget(self, action: #selector(toggleAutoRun), for: .touchUpInside)
-attachDragGesture(to: btnRun)
+attachEditGestures(to: btnRun)
 padView.addSubview(btnRun)
 allControls["run"] = btnRun
 defaultFrames["run"] = runRect
@@ -296,7 +309,7 @@ joyBase.accessibilityIdentifier = "joy"
 joyBase.onUpdate = { [weak self] loc, active in
 self?.updateJoystick(loc: loc, active: active)
 }
-attachDragGesture(to: joyBase)
+attachEditGestures(to: joyBase)
 padView.addSubview(joyBase)
 allControls["joy"] = joyBase
 defaultFrames["joy"] = jbRect
@@ -316,18 +329,125 @@ view.addSubview(btnTog)
 btnChatTop = makeTopPill(title: "CHAT", x: w / 2 + 38)
 btnChatTop.addTarget(self, action: #selector(toggleChat), for: .touchUpInside)
 view.addSubview(btnChatTop)
+setupEditBar(w: w)
 setupMenu(w: w, h: h)
 setupChatBar(w: w)
 }
+func setupEditBar(w: CGFloat) {
+editBar = UIView(frame: CGRect(x: (w - 340) / 2, y: 46, width: 340, height: 42))
+editBar.backgroundColor = UIColor.black.withAlphaComponent(0.92)
+editBar.layer.cornerRadius = 21
+editBar.layer.borderWidth = 2
+editBar.layer.borderColor = UIColor.systemYellow.cgColor
+editBar.isHidden = true
+view.addSubview(editBar)
+lblSelectedBtn = UILabel(frame: CGRect(x: 12, y: 4, width: 156, height: 34))
+lblSelectedBtn.text = "Tap button: ATK 100%"
+lblSelectedBtn.textColor = .white
+lblSelectedBtn.font = UIFont.boldSystemFont(ofSize: 11)
+lblSelectedBtn.adjustsFontSizeToFitWidth = true
+editBar.addSubview(lblSelectedBtn)
+let btnMinus = UIButton(frame: CGRect(x: 172, y: 6, width: 42, height: 30))
+btnMinus.setTitle("-", for: .normal)
+btnMinus.setTitleColor(.white, for: .normal)
+btnMinus.titleLabel?.font = UIFont.boldSystemFont(ofSize: 18)
+btnMinus.backgroundColor = UIColor.white.withAlphaComponent(0.18)
+btnMinus.layer.cornerRadius = 15
+btnMinus.addTarget(self, action: #selector(selectedScaleMinus), for: .touchUpInside)
+editBar.addSubview(btnMinus)
+let btnPlus = UIButton(frame: CGRect(x: 220, y: 6, width: 42, height: 30))
+btnPlus.setTitle("+", for: .normal)
+btnPlus.setTitleColor(.white, for: .normal)
+btnPlus.titleLabel?.font = UIFont.boldSystemFont(ofSize: 18)
+btnPlus.backgroundColor = UIColor.white.withAlphaComponent(0.18)
+btnPlus.layer.cornerRadius = 15
+btnPlus.addTarget(self, action: #selector(selectedScalePlus), for: .touchUpInside)
+editBar.addSubview(btnPlus)
+let btnDone = UIButton(frame: CGRect(x: 268, y: 6, width: 64, height: 30))
+btnDone.setTitle("DONE", for: .normal)
+btnDone.setTitleColor(.black, for: .normal)
+btnDone.titleLabel?.font = UIFont.boldSystemFont(ofSize: 11)
+btnDone.backgroundColor = UIColor(red: 0.18, green: 0.85, blue: 0.45, alpha: 1.0)
+btnDone.layer.cornerRadius = 15
+btnDone.addTarget(self, action: #selector(finishEditLayout), for: .touchUpInside)
+editBar.addSubview(btnDone)
+}
+func displayName(for id: String) -> String {
+if id == "joy" { return "JOYSTICK" }
+if id == "run" { return "RUN" }
+if let btn = allControls[id] as? UIButton, let t = btn.title(for: .normal) {
+return t
+}
+return id.uppercased()
+}
+func updateSelectedLabel() {
+let sc = customScales[selectedControlId] ?? 1.0
+lblSelectedBtn.text = "Selected: (displayName(for: selectedControlId)) ((Int(round(sc * 100)))%)"
+}
+@objc func handleSelectControl(_ g: UITapGestureRecognizer) {
+guard isEditingLayout, let id = g.view?.accessibilityIdentifier else { return }
+selectedControlId = id
+updateEditVisuals()
+}
+@objc func selectedScaleMinus() {
+let cur = customScales[selectedControlId] ?? 1.0
+let next = max(0.6, ((cur - 0.1) * 10).rounded() / 10)
+customScales[selectedControlId] = next
+applyScale(to: selectedControlId)
+updateSelectedLabel()
+saveLayout()
+}
+@objc func selectedScalePlus() {
+let cur = customScales[selectedControlId] ?? 1.0
+let next = min(1.8, ((cur + 0.1) * 10).rounded() / 10)
+customScales[selectedControlId] = next
+applyScale(to: selectedControlId)
+updateSelectedLabel()
+saveLayout()
+}
+func applyScale(to id: String) {
+guard let v = allControls[id], let def = defaultFrames[id] else { return }
+let sc = customScales[id] ?? 1.0
+let newW = def.width * sc
+let newH = def.height * sc
+let center = v.center
+v.frame = CGRect(x: center.x - newW / 2, y: center.y - newH / 2, width: newW, height: newH)
+if customOrigins[id] != nil {
+customOrigins[id] = v.frame.origin
+}
+if let gb = v as? GamePadButton {
+gb.layer.cornerRadius = gb.isRound ? newW / 2 : 14 * sc
+let baseFont: CGFloat = (gb.title(for: .normal)?.count ?? 0) > 2 ? 11 : 14
+gb.titleLabel?.font = UIFont.boldSystemFont(ofSize: baseFont * sc)
+} else if id == "run", let rb = v as? UIButton {
+rb.layer.cornerRadius = newH / 2
+rb.titleLabel?.font = UIFont.boldSystemFont(ofSize: 11 * sc)
+} else if id == "joy" {
+joyBase.layer.cornerRadius = newW / 2
+let knobSize = 50 * sc
+joyKnob.frame = CGRect(x: (newW - knobSize) / 2, y: (newH - knobSize) / 2, width: knobSize, height: knobSize)
+joyKnob.layer.cornerRadius = knobSize / 2
+}
+}
 @objc func toggleAutoRun() {
-guard !isEditingLayout else { return }
+guard !isEditingLayout else {
+selectedControlId = "run"
+updateEditVisuals()
+return
+}
 autoRun.toggle()
 btnRun.backgroundColor = autoRun ? UIColor(red: 0.95, green: 0.65, blue: 0.1, alpha: 0.85) : UIColor(white: 0.12, alpha: 0.55)
 btnRun.layer.borderColor = autoRun ? UIColor.systemYellow.cgColor : UIColor.white.withAlphaComponent(0.55).cgColor
 btnRun.setTitle(autoRun ? "RUN:ON" : "RUN", for: .normal)
 }
 @objc func btnDown(_ sender: GamePadButton) {
-guard !isEditingLayout else { return }
+if isEditingLayout {
+if let id = sender.accessibilityIdentifier {
+selectedControlId = id
+updateEditVisuals()
+}
+return
+}
 sender.alpha = 0.65
 if autoRun && (sender.keyChar == "a" || sender.keyChar == "d") {
 sendGameRun(key: sender.keyChar, code: sender.keyCodeStr, keyCode: sender.keyCodeInt)
@@ -352,7 +472,7 @@ b.layer.borderColor = UIColor.white.withAlphaComponent(0.6).cgColor
 return b
 }
 func setupMenu(w: CGFloat, h: CGFloat) {
-menuView = UIView(frame: CGRect(x: (w - 300) / 2, y: (h - 332) / 2, width: 300, height: 332))
+menuView = UIView(frame: CGRect(x: (w - 300) / 2, y: (h - 284) / 2, width: 300, height: 284))
 menuView.backgroundColor = UIColor(white: 0.08, alpha: 0.94)
 menuView.layer.cornerRadius = 16
 menuView.layer.borderWidth = 2
@@ -365,7 +485,7 @@ title.textColor = .lightGray
 title.font = UIFont.systemFont(ofSize: 12, weight: .semibold)
 title.textAlignment = .center
 menuView.addSubview(title)
-btnEdit = makeMenuBtn(title: "Customize Layout (Drag)", frame: CGRect(x: 14, y: 34, width: 272, height: 32))
+btnEdit = makeMenuBtn(title: "Customize Size & Position", frame: CGRect(x: 14, y: 34, width: 272, height: 32))
 btnEdit.addTarget(self, action: #selector(toggleEditLayout), for: .touchUpInside)
 menuView.addSubview(btnEdit)
 btnMode = makeMenuBtn(title: "Mode: D-PAD (Tap to Switch)", frame: CGRect(x: 14, y: 72, width: 272, height: 32))
@@ -380,34 +500,22 @@ menuView.addSubview(btnJoyDrop)
 btnLite = makeMenuBtn(title: "Lite Mode (Anti-Lag): OFF", frame: CGRect(x: 14, y: 148, width: 272, height: 32))
 btnLite.addTarget(self, action: #selector(toggleLiteMode), for: .touchUpInside)
 menuView.addSubview(btnLite)
-lblScale = UILabel(frame: CGRect(x: 14, y: 186, width: 272, height: 16))
-lblScale.text = "Button Size: 100%"
-lblScale.textColor = .white
-lblScale.font = UIFont.systemFont(ofSize: 11, weight: .medium)
-lblScale.textAlignment = .center
-menuView.addSubview(lblScale)
-let btnScaleMinus = makeMenuBtn(title: "- Smaller", frame: CGRect(x: 14, y: 204, width: 132, height: 28))
-btnScaleMinus.addTarget(self, action: #selector(scaleMinus), for: .touchUpInside)
-menuView.addSubview(btnScaleMinus)
-let btnScalePlus = makeMenuBtn(title: "+ Larger", frame: CGRect(x: 154, y: 204, width: 132, height: 28))
-btnScalePlus.addTarget(self, action: #selector(scalePlus), for: .touchUpInside)
-menuView.addSubview(btnScalePlus)
-lblOffset = UILabel(frame: CGRect(x: 14, y: 236, width: 272, height: 16))
+lblOffset = UILabel(frame: CGRect(x: 14, y: 186, width: 272, height: 16))
 lblOffset.text = "Side Offset: 0px"
 lblOffset.textColor = .white
 lblOffset.font = UIFont.systemFont(ofSize: 11)
 lblOffset.textAlignment = .center
 menuView.addSubview(lblOffset)
-let btnMinus = makeMenuBtn(title: "-", frame: CGRect(x: 14, y: 254, width: 84, height: 28))
+let btnMinus = makeMenuBtn(title: "-", frame: CGRect(x: 14, y: 204, width: 84, height: 28))
 btnMinus.addTarget(self, action: #selector(offsetMinus), for: .touchUpInside)
 menuView.addSubview(btnMinus)
-let btnPlus = makeMenuBtn(title: "+", frame: CGRect(x: 108, y: 254, width: 84, height: 28))
+let btnPlus = makeMenuBtn(title: "+", frame: CGRect(x: 108, y: 204, width: 84, height: 28))
 btnPlus.addTarget(self, action: #selector(offsetPlus), for: .touchUpInside)
 menuView.addSubview(btnPlus)
-let btnReset = makeMenuBtn(title: "Reset", frame: CGRect(x: 202, y: 254, width: 84, height: 28))
+let btnReset = makeMenuBtn(title: "Reset All", frame: CGRect(x: 202, y: 204, width: 84, height: 28))
 btnReset.addTarget(self, action: #selector(resetLayout), for: .touchUpInside)
 menuView.addSubview(btnReset)
-let btnClose = makeMenuBtn(title: "Close Menu", frame: CGRect(x: 14, y: 290, width: 272, height: 28))
+let btnClose = makeMenuBtn(title: "Close Menu", frame: CGRect(x: 14, y: 240, width: 272, height: 28))
 btnClose.addTarget(self, action: #selector(closeMenu), for: .touchUpInside)
 menuView.addSubview(btnClose)
 }
@@ -481,6 +589,11 @@ if !padVisible { sendStopAllDirections() }
 }
 @objc func toggleEditLayout() {
 isEditingLayout.toggle()
+if isEditingLayout && !isDpad && selectedControlId.hasPrefix("dp_") {
+selectedControlId = "joy"
+} else if isEditingLayout && isDpad && selectedControlId == "joy" {
+selectedControlId = "atk"
+}
 updateEditVisuals()
 if isEditingLayout {
 menuView.isHidden = true
@@ -489,16 +602,37 @@ sendStopAllDirections()
 saveLayout()
 }
 }
+@objc func finishEditLayout() {
+isEditingLayout = false
+updateEditVisuals()
+saveLayout()
+}
 func updateEditVisuals() {
-btnEdit.setTitle(isEditingLayout ? "Done & Save Layout" : "Customize Layout (Drag)", for: .normal)
+btnEdit.setTitle(isEditingLayout ? "Done & Save Layout" : "Customize Size & Position", for: .normal)
+editBar.isHidden = !isEditingLayout
+updateSelectedLabel()
 for g in allDragGestures {
 g.isEnabled = isEditingLayout
 }
+for g in allSelectGestures {
+g.isEnabled = isEditingLayout
+}
 for (id, v) in allControls {
+if isEditingLayout {
+if id == selectedControlId {
+v.layer.borderColor = UIColor.cyan.cgColor
+v.layer.borderWidth = 3
+} else {
+v.layer.borderColor = UIColor.systemYellow.cgColor
+v.layer.borderWidth = 2
+}
+} else {
+v.layer.borderWidth = 2
 if id == "run" && autoRun {
 v.layer.borderColor = UIColor.systemYellow.cgColor
 } else {
-v.layer.borderColor = isEditingLayout ? UIColor.systemYellow.cgColor : UIColor.white.withAlphaComponent(0.55).cgColor
+v.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
+}
 }
 }
 }
@@ -521,73 +655,44 @@ joyDrop.toggle()
 btnJoyDrop.setTitle(joyDrop ? "Joy Drop: ON" : "Joy Drop: OFF", for: .normal)
 saveLayout()
 }
-@objc func scaleMinus() {
-buttonScale = max(0.7, ((buttonScale - 0.1) * 10).rounded() / 10)
-applyOffsetsAndScale()
-saveLayout()
-}
-@objc func scalePlus() {
-buttonScale = min(1.5, ((buttonScale + 0.1) * 10).rounded() / 10)
-applyOffsetsAndScale()
-saveLayout()
-}
 @objc func offsetMinus() {
 sideOffset = max(-20, sideOffset - 6)
 customOrigins.removeAll()
-applyOffsetsAndScale()
+applyOffsetsAndScales()
 saveLayout()
 }
 @objc func offsetPlus() {
 sideOffset = min(60, sideOffset + 6)
 customOrigins.removeAll()
-applyOffsetsAndScale()
+applyOffsetsAndScales()
 saveLayout()
 }
 @objc func resetLayout() {
 sideOffset = 0
-buttonScale = 1.0
 customOrigins.removeAll()
-applyOffsetsAndScale()
+customScales.removeAll()
+applyOffsetsAndScales()
+updateSelectedLabel()
 saveLayout()
 }
-func applyOffsetsAndScale() {
-lblScale.text = "Button Size: (Int(round(buttonScale * 100)))%"
+func applyOffsetsAndScales() {
 lblOffset.text = "Side Offset: (Int(sideOffset))px"
 let midX = view.bounds.width / 2
 for (id, def) in defaultFrames {
 guard let v = allControls[id] else { continue }
-let newW = def.width * buttonScale
-let newH = def.height * buttonScale
-let currentCenter: CGPoint
-if let customOrigin = customOrigins[id] {
-currentCenter = CGPoint(x: customOrigin.x + v.frame.width / 2, y: customOrigin.y + v.frame.height / 2)
-} else {
-var baseX = def.origin.x
-if def.origin.x < midX { baseX += sideOffset }
-else { baseX -= sideOffset }
-currentCenter = CGPoint(x: baseX + def.width / 2, y: def.origin.y + def.height / 2)
-}
-v.frame = CGRect(x: currentCenter.x - newW / 2, y: currentCenter.y - newH / 2, width: newW, height: newH)
-if customOrigins[id] != nil {
-customOrigins[id] = v.frame.origin
-}
-if let gb = v as? GamePadButton {
-gb.layer.cornerRadius = gb.isRound ? newW / 2 : 14 * buttonScale
-let baseFont: CGFloat = (gb.title(for: .normal)?.count ?? 0) > 2 ? 11 : 14
-gb.titleLabel?.font = UIFont.boldSystemFont(ofSize: baseFont * buttonScale)
-} else if id == "run", let rb = v as? UIButton {
-rb.layer.cornerRadius = newH / 2
-rb.titleLabel?.font = UIFont.boldSystemFont(ofSize: 11 * buttonScale)
-} else if id == "joy" {
-joyBase.layer.cornerRadius = newW / 2
-let knobSize = 50 * buttonScale
-joyKnob.frame = CGRect(x: (newW - knobSize) / 2, y: (newH - knobSize) / 2, width: knobSize, height: knobSize)
-joyKnob.layer.cornerRadius = knobSize / 2
-}
+var f = def
+if def.origin.x < midX { f.origin.x += sideOffset }
+else { f.origin.x -= sideOffset }
+v.frame = f
+applyScale(to: id)
 }
 }
 @objc func handleDrag(_ g: UIPanGestureRecognizer) {
 guard isEditingLayout, let v = g.view else { return }
+if let id = v.accessibilityIdentifier, selectedControlId != id {
+selectedControlId = id
+updateEditVisuals()
+}
 let t = g.translation(in: padView)
 v.center = CGPoint(x: v.center.x + t.x, y: v.center.y + t.y)
 g.setTranslation(.zero, in: padView)
@@ -599,11 +704,16 @@ saveLayout()
 }
 }
 func updateJoystick(loc: CGPoint, active: Bool) {
-guard !isEditingLayout else { return }
+if isEditingLayout {
+selectedControlId = "joy"
+updateEditVisuals()
+return
+}
+let sc = customScales["joy"] ?? 1.0
 let center = CGPoint(x: joyBase.bounds.width / 2, y: joyBase.bounds.height / 2)
-let maxRadius = 38 * buttonScale
-let deadzone = 12 * buttonScale
-let vertThreshold = 22 * buttonScale
+let maxRadius = 38 * sc
+let deadzone = 12 * sc
+let vertThreshold = 22 * sc
 if active {
 var dx = loc.x - center.x
 var dy = loc.y - center.y
