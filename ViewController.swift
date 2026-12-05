@@ -19,6 +19,7 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var btnJoyJump: UIButton!
     var btnJoyDrop: UIButton!
     var lblOffset: UILabel!
+    var lblScale: UILabel!
     var btnTog: UIButton!
     var btnChatTop: UIButton!
 
@@ -36,6 +37,7 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var isEditingLayout = false
     var padVisible = true
     var sideOffset: CGFloat = 0
+    var buttonScale: CGFloat = 1.0
     var joyStates: [String: Bool] = ["w": false, "a": false, "s": false, "d": false]
     var lastDirTime: [String: TimeInterval] = ["a": 0, "d": 0]
     var didSetupUI = false
@@ -145,10 +147,9 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         ]
         if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
            let json = String(data: data, encoding: .utf8) {
-            postToAllFrames(jsonPayload: json)
-        }
-    }
-
+postToAllFrames(jsonPayload: json)
+}
+}
 func sendGameRun(key: String, code: String, keyCode: Int) {
 let dict: [String: Any] = [
 "hh": "run",
@@ -175,6 +176,7 @@ ud.set(joyJump, forKey: "hh_joyJump")
 ud.set(joyDrop, forKey: "hh_joyDrop")
 ud.set(liteMode, forKey: "hh_liteMode")
 ud.set(Double(sideOffset), forKey: "hh_sideOffset")
+ud.set(Double(buttonScale), forKey: "hh_buttonScale")
 var savedPoints: [String: [Double]] = [:]
 for (id, pt) in customOrigins {
 savedPoints[id] = [Double(pt.x), Double(pt.y)]
@@ -200,8 +202,11 @@ btnJoyDrop.setTitle(joyDrop ? "Joy Drop: ON" : "Joy Drop: OFF", for: .normal)
 updateLiteBtnUI()
 if ud.object(forKey: "hh_sideOffset") != nil {
 sideOffset = CGFloat(ud.double(forKey: "hh_sideOffset"))
-applyOffsets()
 }
+if ud.object(forKey: "hh_buttonScale") != nil {
+buttonScale = CGFloat(ud.double(forKey: "hh_buttonScale"))
+}
+applyOffsetsAndScale()
 if let savedPoints = ud.dictionary(forKey: "hh_customOrigins") as? [String: [Double]] {
 for (id, arr) in savedPoints {
 if arr.count == 2, let v = allControls[id] {
@@ -249,6 +254,7 @@ btn.setTitle(sp.title, for: .normal)
 btn.setTitleColor(.white, for: .normal)
 btn.titleLabel?.font = UIFont.boldSystemFont(ofSize: sp.title.count > 2 ? 11 : 14)
 btn.backgroundColor = sp.bg
+btn.isRound = sp.round
 btn.layer.cornerRadius = sp.round ? sp.rect.width / 2 : 14
 btn.layer.borderWidth = 2
 btn.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
@@ -346,7 +352,7 @@ b.layer.borderColor = UIColor.white.withAlphaComponent(0.6).cgColor
 return b
 }
 func setupMenu(w: CGFloat, h: CGFloat) {
-menuView = UIView(frame: CGRect(x: (w - 300) / 2, y: (h - 284) / 2, width: 300, height: 284))
+menuView = UIView(frame: CGRect(x: (w - 300) / 2, y: (h - 332) / 2, width: 300, height: 332))
 menuView.backgroundColor = UIColor(white: 0.08, alpha: 0.94)
 menuView.layer.cornerRadius = 16
 menuView.layer.borderWidth = 2
@@ -374,22 +380,34 @@ menuView.addSubview(btnJoyDrop)
 btnLite = makeMenuBtn(title: "Lite Mode (Anti-Lag): OFF", frame: CGRect(x: 14, y: 148, width: 272, height: 32))
 btnLite.addTarget(self, action: #selector(toggleLiteMode), for: .touchUpInside)
 menuView.addSubview(btnLite)
-lblOffset = UILabel(frame: CGRect(x: 14, y: 186, width: 272, height: 16))
+lblScale = UILabel(frame: CGRect(x: 14, y: 186, width: 272, height: 16))
+lblScale.text = "Button Size: 100%"
+lblScale.textColor = .white
+lblScale.font = UIFont.systemFont(ofSize: 11, weight: .medium)
+lblScale.textAlignment = .center
+menuView.addSubview(lblScale)
+let btnScaleMinus = makeMenuBtn(title: "- Smaller", frame: CGRect(x: 14, y: 204, width: 132, height: 28))
+btnScaleMinus.addTarget(self, action: #selector(scaleMinus), for: .touchUpInside)
+menuView.addSubview(btnScaleMinus)
+let btnScalePlus = makeMenuBtn(title: "+ Larger", frame: CGRect(x: 154, y: 204, width: 132, height: 28))
+btnScalePlus.addTarget(self, action: #selector(scalePlus), for: .touchUpInside)
+menuView.addSubview(btnScalePlus)
+lblOffset = UILabel(frame: CGRect(x: 14, y: 236, width: 272, height: 16))
 lblOffset.text = "Side Offset: 0px"
 lblOffset.textColor = .white
 lblOffset.font = UIFont.systemFont(ofSize: 11)
 lblOffset.textAlignment = .center
 menuView.addSubview(lblOffset)
-let btnMinus = makeMenuBtn(title: "-", frame: CGRect(x: 14, y: 204, width: 84, height: 28))
+let btnMinus = makeMenuBtn(title: "-", frame: CGRect(x: 14, y: 254, width: 84, height: 28))
 btnMinus.addTarget(self, action: #selector(offsetMinus), for: .touchUpInside)
 menuView.addSubview(btnMinus)
-let btnPlus = makeMenuBtn(title: "+", frame: CGRect(x: 108, y: 204, width: 84, height: 28))
+let btnPlus = makeMenuBtn(title: "+", frame: CGRect(x: 108, y: 254, width: 84, height: 28))
 btnPlus.addTarget(self, action: #selector(offsetPlus), for: .touchUpInside)
 menuView.addSubview(btnPlus)
-let btnReset = makeMenuBtn(title: "Reset", frame: CGRect(x: 202, y: 204, width: 84, height: 28))
+let btnReset = makeMenuBtn(title: "Reset", frame: CGRect(x: 202, y: 254, width: 84, height: 28))
 btnReset.addTarget(self, action: #selector(resetLayout), for: .touchUpInside)
 menuView.addSubview(btnReset)
-let btnClose = makeMenuBtn(title: "Close Menu", frame: CGRect(x: 14, y: 240, width: 272, height: 28))
+let btnClose = makeMenuBtn(title: "Close Menu", frame: CGRect(x: 14, y: 290, width: 272, height: 28))
 btnClose.addTarget(self, action: #selector(closeMenu), for: .touchUpInside)
 menuView.addSubview(btnClose)
 }
@@ -503,31 +521,68 @@ joyDrop.toggle()
 btnJoyDrop.setTitle(joyDrop ? "Joy Drop: ON" : "Joy Drop: OFF", for: .normal)
 saveLayout()
 }
+@objc func scaleMinus() {
+buttonScale = max(0.7, ((buttonScale - 0.1) * 10).rounded() / 10)
+applyOffsetsAndScale()
+saveLayout()
+}
+@objc func scalePlus() {
+buttonScale = min(1.5, ((buttonScale + 0.1) * 10).rounded() / 10)
+applyOffsetsAndScale()
+saveLayout()
+}
 @objc func offsetMinus() {
 sideOffset = max(-20, sideOffset - 6)
-applyOffsets()
+customOrigins.removeAll()
+applyOffsetsAndScale()
 saveLayout()
 }
 @objc func offsetPlus() {
 sideOffset = min(60, sideOffset + 6)
-applyOffsets()
+customOrigins.removeAll()
+applyOffsetsAndScale()
 saveLayout()
 }
 @objc func resetLayout() {
 sideOffset = 0
+buttonScale = 1.0
 customOrigins.removeAll()
-applyOffsets()
+applyOffsetsAndScale()
 saveLayout()
 }
-func applyOffsets() {
+func applyOffsetsAndScale() {
+lblScale.text = "Button Size: (Int(round(buttonScale * 100)))%"
 lblOffset.text = "Side Offset: (Int(sideOffset))px"
 let midX = view.bounds.width / 2
 for (id, def) in defaultFrames {
-if let v = allControls[id] {
-var f = def
-if def.origin.x < midX { f.origin.x += sideOffset }
-else { f.origin.x -= sideOffset }
-v.frame = f
+guard let v = allControls[id] else { continue }
+let newW = def.width * buttonScale
+let newH = def.height * buttonScale
+let currentCenter: CGPoint
+if let customOrigin = customOrigins[id] {
+currentCenter = CGPoint(x: customOrigin.x + v.frame.width / 2, y: customOrigin.y + v.frame.height / 2)
+} else {
+var baseX = def.origin.x
+if def.origin.x < midX { baseX += sideOffset }
+else { baseX -= sideOffset }
+currentCenter = CGPoint(x: baseX + def.width / 2, y: def.origin.y + def.height / 2)
+}
+v.frame = CGRect(x: currentCenter.x - newW / 2, y: currentCenter.y - newH / 2, width: newW, height: newH)
+if customOrigins[id] != nil {
+customOrigins[id] = v.frame.origin
+}
+if let gb = v as? GamePadButton {
+gb.layer.cornerRadius = gb.isRound ? newW / 2 : 14 * buttonScale
+let baseFont: CGFloat = (gb.title(for: .normal)?.count ?? 0) > 2 ? 11 : 14
+gb.titleLabel?.font = UIFont.boldSystemFont(ofSize: baseFont * buttonScale)
+} else if id == "run", let rb = v as? UIButton {
+rb.layer.cornerRadius = newH / 2
+rb.titleLabel?.font = UIFont.boldSystemFont(ofSize: 11 * buttonScale)
+} else if id == "joy" {
+joyBase.layer.cornerRadius = newW / 2
+let knobSize = 50 * buttonScale
+joyKnob.frame = CGRect(x: (newW - knobSize) / 2, y: (newH - knobSize) / 2, width: knobSize, height: knobSize)
+joyKnob.layer.cornerRadius = knobSize / 2
 }
 }
 }
@@ -545,20 +600,23 @@ saveLayout()
 }
 func updateJoystick(loc: CGPoint, active: Bool) {
 guard !isEditingLayout else { return }
-let center = CGPoint(x: 62, y: 62)
+let center = CGPoint(x: joyBase.bounds.width / 2, y: joyBase.bounds.height / 2)
+let maxRadius = 38 * buttonScale
+let deadzone = 12 * buttonScale
+let vertThreshold = 22 * buttonScale
 if active {
 var dx = loc.x - center.x
 var dy = loc.y - center.y
 let dist = hypot(dx, dy)
-if dist > 38 {
-dx = (dx / dist) * 38
-dy = (dy / dist) * 38
+if dist > maxRadius {
+dx = (dx / dist) * maxRadius
+dy = (dy / dist) * maxRadius
 }
 joyKnob.center = CGPoint(x: center.x + dx, y: center.y + dy)
-setJoyDir("a", on: dx < -12, k: "a", cd: "KeyA", kc: 65)
-setJoyDir("d", on: dx > 12, k: "d", cd: "KeyD", kc: 68)
-setJoyDir("w", on: joyJump && dy < -22, k: "w", cd: "KeyW", kc: 87)
-setJoyDir("s", on: joyDrop && dy > 22, k: "s", cd: "KeyS", kc: 83)
+setJoyDir("a", on: dx < -deadzone, k: "a", cd: "KeyA", kc: 65)
+setJoyDir("d", on: dx > deadzone, k: "d", cd: "KeyD", kc: 68)
+setJoyDir("w", on: joyJump && dy < -vertThreshold, k: "w", cd: "KeyW", kc: 87)
+setJoyDir("s", on: joyDrop && dy > vertThreshold, k: "s", cd: "KeyS", kc: 83)
 } else {
 joyKnob.center = center
 joyStates = ["w": false, "a": false, "s": false, "d": false]
@@ -625,6 +683,7 @@ class GamePadButton: UIButton {
 var keyChar = ""
 var keyCodeStr = ""
 var keyCodeInt = 0
+var isRound = true
 }
 class JoystickControl: UIControl {
 var onUpdate: ((CGPoint, Bool) -> Void)?
