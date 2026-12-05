@@ -18,7 +18,6 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var btnEdit: UIButton!
     var btnMode: UIButton!
     var btnLite: UIButton!
-    var btnCoolFps: UIButton!
     var btnJoyJump: UIButton!
     var btnJoyDrop: UIButton!
     var lblOpacity: UILabel!
@@ -40,7 +39,6 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var joyJump = true
     var joyDrop = true
     var liteMode = false
-    var coolFpsMode = false
     var isEditingLayout = false
     var padVisible = true
     var sideOffset: CGFloat = 0
@@ -58,7 +56,6 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         UIApplication.shared.isIdleTimerDisabled = true
 
         liteMode = UserDefaults.standard.bool(forKey: "hh_liteMode")
-        coolFpsMode = UserDefaults.standard.bool(forKey: "hh_coolFpsMode")
         URLCache.shared.memoryCapacity = liteMode ? 2 * 1024 * 1024 : 8 * 1024 * 1024
         URLCache.shared.diskCapacity = liteMode ? 8 * 1024 * 1024 : 32 * 1024 * 1024
 
@@ -67,9 +64,6 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         cfg.mediaTypesRequiringUserActionForPlayback = []
         if liteMode {
             cfg.userContentController.addUserScript(WKUserScript(source: safeLiteModeJS(), injectionTime: .atDocumentStart, forMainFrameOnly: false))
-        }
-        if coolFpsMode {
-            cfg.userContentController.addUserScript(WKUserScript(source: coolFpsJS(), injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
         cfg.userContentController.addUserScript(WKUserScript(source: screenAndBridgeJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
 
@@ -115,19 +109,6 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         return js
     }
 
-    func coolFpsJS() -> String {
-        var js = "(function(){"
-        js += "var origRAF=window.requestAnimationFrame;"
-        js += "var last=0,interval=1000/32;"
-        js += "window.requestAnimationFrame=function(cb){"
-        js += "return origRAF.call(window,function(ts){"
-        js += "if(ts-last>=interval){last=ts;cb(ts);}else{window.requestAnimationFrame(cb);}"
-        js += "});"
-        js += "};"
-        js += "})();"
-        return js
-    }
-
     func screenAndBridgeJS() -> String {
         var c1 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;}"
         c1 += "iframe[src*=facebook],.fb-page,.fb_iframe_widget,footer,.footer,header,nav,.itchio_bar{display:none!important;}"
@@ -150,21 +131,23 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         js += "if(d.hh==='key'){if(d.tp==='keydown'){window.hhHeld[d.k]=true;if(d.k==='a'||d.k==='d')window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');}else{window.hhHeld[d.k]=false;if(d.k==='a'||d.k==='d')clearRun();fk(d.k,d.cd,d.kc,'keyup');}}"
         js += "if(d.hh==='run'){clearRun();window.hhHeld[d.k]=true;window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');window.hhT1=setTimeout(function(){if(!window.hhHeld[d.k]){fk(d.k,d.cd,d.kc,'keyup');return;}fk(d.k,d.cd,d.kc,'keyup');window.hhT2=setTimeout(function(){if(window.hhHeld[d.k])fk(d.k,d.cd,d.kc,'keydown');},32);},32);}"
         js += "if(d.hh==='stopall'){clearRun();window.hhHeld={};window.hhWasMoving=false;fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');fk('w','KeyW',87,'keyup');fk('s','KeyS',83,'keyup');}"
-js += "if(d.hh==='chat'&&d.msg){c.focus();fk('Enter','Enter',13,'keydown',c);fk('Enter','Enter',13,'keypress',c);fk('Enter','Enter',13,'keyup',c);var r=c.getBoundingClientRect(),cx=r.left+r.width0.14,cy=r.top+r.height0.955;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);setTimeout(function(){var gi=document.activeElement;if(!gi||(gi.tagName!=='INPUT'&&gi.tagName!=='TEXTAREA'&&!gi.isContentEditable)){gi=document.querySelector('input,textarea,[contenteditable=true]');}var tgt=gi||c;if(tgt.focus)tgt.focus();if(gi&&(gi.tagName==='INPUT'||gi.tagName==='TEXTAREA')){var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;if(setter&&gi.tagName==='INPUT')setter.call(gi,d.msg);else gi.value=d.msg;}else if(gi&&gi.isContentEditable){gi.textContent=d.msg;}for(var i=0;i<d.msg.length;i++){var ch=d.msg[i],cc=ch.charCodeAt(0),uc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),uc,'keydown',tgt);fk(ch,'Key'+ch.toUpperCase(),cc,'keypress',tgt);fk(ch,'Key'+ch.toUpperCase(),uc,'keyup',tgt);}try{tgt.dispatchEvent(new Event('input',{bubbles:true}));tgt.dispatchEvent(new Event('change',{bubbles:true}));}catch(err){}setTimeout(function(){fk('Enter','Enter',13,'keydown',tgt);fk('Enter','Enter',13,'keypress',tgt);fk('Enter','Enter',13,'keyup',tgt);c.focus();},160);},260);}"
-js += "});}}"
-js += "fixCanvas();})();"
-return js
-}
-func postToAllFrames(jsonPayload: String) {
-let js = "(function(){var p=(jsonPayload);function b(w){try{w.postMessage(p,'*');}catch(e){}for(var i=0;i<w.frames.length;i++){try{b(w.frames[i]);}catch(e){}}}b(window);})();"
-webView.evaluateJavaScript(js, completionHandler: nil)
-}
-func sendGameKey(key: String, code: String, keyCode: Int, isDown: Bool) {
-let dict: [String: Any] = [
-"hh": "key",
-"k": key,
-"cd": code,
-"kc": keyCode,
+        js += "if(d.hh==='chat'&&d.msg){c.focus();fk('Enter','Enter',13,'keydown',c);fk('Enter','Enter',13,'keypress',c);fk('Enter','Enter',13,'keyup',c);var r=c.getBoundingClientRect(),cx=r.left+r.width*0.14,cy=r.top+r.height*0.955;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);setTimeout(function(){var gi=document.activeElement;if(!gi||(gi.tagName!=='INPUT'&&gi.tagName!=='TEXTAREA'&&!gi.isContentEditable)){gi=document.querySelector('input,textarea,[contenteditable=true]');}var tgt=gi||c;if(tgt.focus)tgt.focus();if(gi&&(gi.tagName==='INPUT'||gi.tagName==='TEXTAREA')){var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;if(setter&&gi.tagName==='INPUT')setter.call(gi,d.msg);else gi.value=d.msg;}else if(gi&&gi.isContentEditable){gi.textContent=d.msg;}for(var i=0;i<d.msg.length;i++){var ch=d.msg[i],cc=ch.charCodeAt(0),uc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),uc,'keydown',tgt);fk(ch,'Key'+ch.toUpperCase(),cc,'keypress',tgt);fk(ch,'Key'+ch.toUpperCase(),uc,'keyup',tgt);}try{tgt.dispatchEvent(new Event('input',{bubbles:true}));tgt.dispatchEvent(new Event('change',{bubbles:true}));}catch(err){}setTimeout(function(){fk('Enter','Enter',13,'keydown',tgt);fk('Enter','Enter',13,'keypress',tgt);fk('Enter','Enter',13,'keyup',tgt);c.focus();},160);},260);}"
+        js += "});}}"
+        js += "fixCanvas();})();"
+        return js
+    }
+
+    func postToAllFrames(jsonPayload: String) {
+        let js = "(function(){var p=\(jsonPayload);function b(w){try{w.postMessage(p,'*');}catch(e){}for(var i=0;i<w.frames.length;i++){try{b(w.frames[i]);}catch(e){}}}b(window);})();"
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    func sendGameKey(key: String, code: String, keyCode: Int, isDown: Bool) {
+        let dict: [String: Any] = [
+            "hh": "key",
+            "k": key,
+            "cd": code,
+            "kc": keyCode,
 "tp": isDown ? "keydown" : "keyup"
 ]
 if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
@@ -197,7 +180,6 @@ ud.set(isDpad, forKey: "hh_isDpad")
 ud.set(joyJump, forKey: "hh_joyJump")
 ud.set(joyDrop, forKey: "hh_joyDrop")
 ud.set(liteMode, forKey: "hh_liteMode")
-ud.set(coolFpsMode, forKey: "hh_coolFpsMode")
 ud.set(Double(sideOffset), forKey: "hh_sideOffset")
 ud.set(Double(padOpacity), forKey: "hh_padOpacity")
 var savedPoints: [String: [Double]] = [:]
@@ -228,7 +210,6 @@ joyDrop = ud.bool(forKey: "hh_joyDrop")
 btnJoyDrop.setTitle(joyDrop ? "Joy Drop: ON" : "Joy Drop: OFF", for: .normal)
 }
 updateLiteBtnUI()
-updateCoolFpsBtnUI()
 if ud.object(forKey: "hh_padOpacity") != nil {
 padOpacity = CGFloat(ud.double(forKey: "hh_padOpacity"))
 }
@@ -523,12 +504,9 @@ menuView.addSubview(btnJoyJump)
 btnJoyDrop = makeMenuBtn(title: "Joy Drop: ON", frame: CGRect(x: 154, y: 110, width: 132, height: 32))
 btnJoyDrop.addTarget(self, action: #selector(toggleJoyDrop), for: .touchUpInside)
 menuView.addSubview(btnJoyDrop)
-btnLite = makeMenuBtn(title: "Lite Mode: OFF", frame: CGRect(x: 14, y: 148, width: 132, height: 32))
+btnLite = makeMenuBtn(title: "Lite Mode (Anti-Lag): OFF", frame: CGRect(x: 14, y: 148, width: 272, height: 32))
 btnLite.addTarget(self, action: #selector(toggleLiteMode), for: .touchUpInside)
 menuView.addSubview(btnLite)
-btnCoolFps = makeMenuBtn(title: "30FPS Cool: OFF", frame: CGRect(x: 154, y: 148, width: 132, height: 32))
-btnCoolFps.addTarget(self, action: #selector(toggleCoolFpsMode), for: .touchUpInside)
-menuView.addSubview(btnCoolFps)
 lblOpacity = UILabel(frame: CGRect(x: 14, y: 186, width: 272, height: 16))
 lblOpacity.text = "Button Opacity: 100%"
 lblOpacity.textColor = .white
@@ -561,12 +539,8 @@ btnClose.addTarget(self, action: #selector(closeMenu), for: .touchUpInside)
 menuView.addSubview(btnClose)
 }
 func updateLiteBtnUI() {
-btnLite.setTitle(liteMode ? "Lite Mode: ON" : "Lite Mode: OFF", for: .normal)
+btnLite.setTitle(liteMode ? "Lite Mode (Anti-Lag): ON" : "Lite Mode (Anti-Lag): OFF", for: .normal)
 btnLite.backgroundColor = liteMode ? UIColor(red: 0.18, green: 0.72, blue: 0.4, alpha: 0.45) : UIColor.white.withAlphaComponent(0.14)
-}
-func updateCoolFpsBtnUI() {
-btnCoolFps.setTitle(coolFpsMode ? "30FPS Cool: ON" : "30FPS Cool: OFF", for: .normal)
-btnCoolFps.backgroundColor = coolFpsMode ? UIColor(red: 0.2, green: 0.65, blue: 0.95, alpha: 0.45) : UIColor.white.withAlphaComponent(0.14)
 }
 @objc func toggleLiteMode() {
 liteMode.toggle()
@@ -575,20 +549,6 @@ updateLiteBtnUI()
 let alert = UIAlertController(
 title: liteMode ? "Lite Mode Enabled" : "Lite Mode Disabled",
 message: "Force-close and reopen the app once so low-RAM WebGL settings take full effect.",
-preferredStyle: .alert
-)
-alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
-self?.menuView.isHidden = true
-})
-present(alert, animated: true)
-}
-@objc func toggleCoolFpsMode() {
-coolFpsMode.toggle()
-saveLayout()
-updateCoolFpsBtnUI()
-let alert = UIAlertController(
-title: coolFpsMode ? "30FPS Cool Mode Enabled" : "30FPS Cool Mode Disabled",
-message: "Force-close and reopen the app once so the 30FPS thermal limiter takes full effect.",
 preferredStyle: .alert
 )
 alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
