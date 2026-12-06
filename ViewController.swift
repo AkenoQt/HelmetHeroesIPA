@@ -56,8 +56,8 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         UIApplication.shared.isIdleTimerDisabled = true
 
         liteMode = UserDefaults.standard.bool(forKey: "hh_liteMode")
-        URLCache.shared.memoryCapacity = liteMode ? 2 * 1024 * 1024 : 8 * 1024 * 1024
-        URLCache.shared.diskCapacity = liteMode ? 8 * 1024 * 1024 : 32 * 1024 * 1024
+        URLCache.shared.memoryCapacity = liteMode ? 4 * 1024 * 1024 : 12 * 1024 * 1024
+        URLCache.shared.diskCapacity = liteMode ? 12 * 1024 * 1024 : 36 * 1024 * 1024
 
         let cfg = WKWebViewConfiguration()
         cfg.allowsInlineMediaPlayback = true
@@ -101,7 +101,7 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         js += "var orig=HTMLCanvasElement.prototype.getContext;"
         js += "HTMLCanvasElement.prototype.getContext=function(t,a){"
         js += "if(t==='webgl'||t==='webgl2'||t==='experimental-webgl'){"
-        js += "a=Object.assign({},a,{antialias:false,powerPreference:'low-power',preserveDrawingBuffer:false,depth:false,stencil:false});"
+        js += "a=Object.assign({},a,{antialias:false,powerPreference:'low-power',preserveDrawingBuffer:false});"
         js += "}"
         js += "return orig.call(this,t,a);"
         js += "};"
@@ -117,7 +117,7 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         var c2 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;user-select:none;-webkit-user-select:none;}"
         c2 += ".footer,.itchio_bar,a[href*=itch],button[title*=Fullscreen]{display:none!important;}"
         c2 += "input,textarea{font-size:16px!important;-webkit-user-select:text!important;user-select:text!important;}"
-        c2 += "canvas{width:100vw!important;height:calc(100vh - 38px)!important;max-width:100vw!important;max-height:calc(100vh - 38px)!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;image-rendering:optimizeSpeed;}"
+        c2 += "canvas{width:100vw!important;height:calc(100vh - 38px)!important;max-width:100vw!important;max-height:calc(100vh - 38px)!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;}"
 
         var js = "(function(){function fixMain(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='\(c1)';document.head.appendChild(s);}}"
         js += "if(window.self===window.top){fixMain();setTimeout(fixMain,1200);setTimeout(fixMain,3500);return;}"
@@ -148,8 +148,8 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
             "k": key,
             "cd": code,
             "kc": keyCode,
-"tp": isDown ? "keydown" : "keyup"
-]
+            "tp": isDown ? "keydown" : "keyup"
+        ]
 if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
 let json = String(data: data, encoding: .utf8) {
 postToAllFrames(jsonPayload: json)
@@ -548,7 +548,7 @@ saveLayout()
 updateLiteBtnUI()
 let alert = UIAlertController(
 title: liteMode ? "Lite Mode Enabled" : "Lite Mode Disabled",
-message: "Force-close and reopen the app once so low-RAM WebGL settings take full effect.",
+message: "Force-close and reopen the app once so settings take full effect.",
 preferredStyle: .alert
 )
 alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
