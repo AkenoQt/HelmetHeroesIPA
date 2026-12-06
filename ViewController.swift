@@ -1,7 +1,7 @@
 import UIKit
 import WebKit
 
-class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegate {
+class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegate, UIGestureRecognizerDelegate {
     var webView: WKWebView!
     let gameURL = "https://helmet-heroes.com"
 
@@ -77,8 +77,36 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         webView.navigationDelegate = self
         view.addSubview(webView)
 
+        let screenTap = UITapGestureRecognizer(target: self, action: #selector(handleScreenTap(_:)))
+        screenTap.cancelsTouchesInView = false
+        screenTap.delegate = self
+        webView.addGestureRecognizer(screenTap)
+
         if let u = URL(string: gameURL) {
             webView.load(URLRequest(url: u))
+        }
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        return true
+    }
+
+    @objc func handleScreenTap(_ g: UITapGestureRecognizer) {
+        guard !isEditingLayout, menuView.isHidden, chatBar.isHidden else { return }
+        let pt = g.location(in: webView)
+        let w = webView.bounds.width
+        let h = webView.bounds.height
+        guard w > 0, h > 0 else { return }
+        let nx = Double(pt.x / w)
+        let ny = Double(pt.y / h)
+        let dict: [String: Any] = [
+            "hh": "tap",
+            "nx": nx,
+            "ny": ny
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
+           let json = String(data: data, encoding: .utf8) {
+            postToAllFrames(jsonPayload: json)
         }
     }
 
@@ -114,32 +142,30 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         c1 += "iframe[src*=facebook],.fb-page,.fb_iframe_widget,footer,.footer,header,nav,.itchio_bar{display:none!important;}"
         c1 += "iframe:not([src*=facebook]){width:100vw!important;height:calc(100vh + 38px)!important;max-width:100vw!important;max-height:none!important;position:fixed!important;top:0!important;left:0!important;border:none!important;z-index:1!important;}"
 
-        var c2 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;}"
+        var c2 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;user-select:none!important;-webkit-user-select:none!important;}"
         c2 += ".footer,.itchio_bar,a[href*=itch],button[title*=Fullscreen]{display:none!important;}"
         c2 += "input,textarea{font-size:16px!important;-webkit-user-select:text!important;user-select:text!important;}"
         c2 += "canvas{width:100vw!important;height:calc(100vh - 38px)!important;max-width:100vw!important;max-height:calc(100vh - 38px)!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;}"
 
-        var js = "(function(){"
-        js += "function fixMain(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='\(c1)';document.head.appendChild(s);}}"
+        var js = "(function(){function fixMain(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='\(c1)';document.head.appendChild(s);}}"
         js += "if(window.self===window.top){fixMain();setTimeout(fixMain,1200);setTimeout(fixMain,3500);return;}"
-        js += "window.hhT1=null;window.hhT2=null;window.hhHeld={};window.hhWasMoving=false;"
-        js += "function getC(){return document.querySelector('canvas');}"
+        js += "function fixCanvas(){var c=document.querySelector('canvas');if(!c){setTimeout(fixCanvas,600);return;}if(!document.getElementById('hh-css2')){var s=document.createElement('style');s.id='hh-css2';s.textContent='\(c2)';document.head.appendChild(s);}"
+        js += "if(!window.hhBound){window.hhBound=true;window.hhT1=null;window.hhT2=null;window.hhHeld={};window.hhWasMoving=false;"
         js += "function clearRun(){if(window.hhT1){clearTimeout(window.hhT1);window.hhT1=null;}if(window.hhT2){clearTimeout(window.hhT2);window.hhT2=null;}}"
-        js += "function fm(t,x,y){var c=getC();var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};if(c)c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
-        js += "function fk(k,cd,kc,tp,tgt){var c=getC();var el=tgt||c||document.body;var cc=(tp==='keypress')?kc:0;var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,charCode:cc,which:kc,bubbles:true,cancelable:true});if(el)el.dispatchEvent(ev);if(el!==document)document.dispatchEvent(ev);if(el!==window)window.dispatchEvent(ev);}"
-        js += "window.addEventListener('message',function(e){var d=e.data;if(!d||!d.hh)return;var c=getC();"
-        js += "if(d.hh==='key'){if(d.tp==='keydown'){window.hhHeld[d.k]=true;if(d.k==='a'||d.k==='d')window.hhWasMoving=true;if(c)c.focus();fk(d.k,d.cd,d.kc,'keydown');}else{window.hhHeld[d.k]=false;if(d.k==='a'||d.k==='d')clearRun();fk(d.k,d.cd,d.kc,'keyup');}}"
-        js += "if(d.hh==='run'){clearRun();window.hhHeld[d.k]=true;window.hhWasMoving=true;if(c)c.focus();fk(d.k,d.cd,d.kc,'keydown');window.hhT1=setTimeout(function(){if(!window.hhHeld[d.k]){fk(d.k,d.cd,d.kc,'keyup');return;}fk(d.k,d.cd,d.kc,'keyup');window.hhT2=setTimeout(function(){if(window.hhHeld[d.k])fk(d.k,d.cd,d.kc,'keydown');},32);},32);}"
-        js += "if(d.hh==='stopall'){clearRun();window.hhHeld={};window.hhWasMoving=false;fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');fk('w','KeyW',87,'keyup');fk('s','KeyS',83,'keyup');}"
-        js += "if(d.hh==='chat'&&d.msg){if(c)c.focus();fk('Enter','Enter',13,'keydown',c);fk('Enter','Enter',13,'keypress',c);fk('Enter','Enter',13,'keyup',c);if(c){var r=c.getBoundingClientRect(),cx=r.left+r.width*0.14,cy=r.top+r.height*0.955;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);}setTimeout(function(){var gi=document.activeElement;if(!gi||(gi.tagName!=='INPUT'&&gi.tagName!=='TEXTAREA'&&!gi.isContentEditable)){gi=document.querySelector('input,textarea,[contenteditable=true]');}var tgt=gi||c||document.body;if(tgt&&tgt.focus)tgt.focus();if(gi&&(gi.tagName==='INPUT'||gi.tagName==='TEXTAREA')){var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;if(setter&&gi.tagName==='INPUT')setter.call(gi,d.msg);else gi.value=d.msg;}else if(gi&&gi.isContentEditable){gi.textContent=d.msg;}for(var i=0;i<d.msg.length;i++){var ch=d.msg[i],cc=ch.charCodeAt(0),uc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),uc,'keydown',tgt);fk(ch,'Key'+ch.toUpperCase(),cc,'keypress',tgt);fk(ch,'Key'+ch.toUpperCase(),uc,'keyup',tgt);}try{tgt.dispatchEvent(new Event('input',{bubbles:true}));tgt.dispatchEvent(new Event('change',{bubbles:true}));}catch(err){}setTimeout(function(){fk('Enter','Enter',13,'keydown',tgt);fk('Enter','Enter',13,'keypress',tgt);fk('Enter','Enter',13,'keyup',tgt);if(c)c.focus();},160);},260);}"
-        js += "});"
+        js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
+        js += "function fk(k,cd,kc,tp,tgt){var el=tgt||c;var cc=(tp==='keypress')?kc:0;var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,charCode:cc,which:kc,bubbles:true,cancelable:true});el.dispatchEvent(ev);if(el!==document)document.dispatchEvent(ev);if(el!==window)window.dispatchEvent(ev);}"
         js += "setInterval(function(){if(!window.hhHeld['a']&&!window.hhHeld['d']&&window.hhWasMoving){window.hhWasMoving=false;clearRun();fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');}},250);"
-        js += "function fixCanvas(){var c=getC();if(!c){setTimeout(fixCanvas,600);return;}if(!document.getElementById('hh-css2')){var s=document.createElement('style');s.id='hh-css2';s.textContent='\(c2)';document.head.appendChild(s);}if(!c.dataset.hhTap){c.dataset.hhTap='1';c.addEventListener('touchend',function(e){if(e.changedTouches&&e.changedTouches.length===1){var t=e.changedTouches[0];fm('mousemove',t.clientX,t.clientY);fm('mousedown',t.clientX,t.clientY);fm('mouseup',t.clientX,t.clientY);fm('click',t.clientX,t.clientY);}},{passive:true});}}"
-        js += "fixCanvas();})();"
-        return js
-    }
-
-    func postToAllFrames(jsonPayload: String) {
+        js += "window.addEventListener('message',function(e){var d=e.data;if(!d||!d.hh)return;"
+        js += "if(d.hh==='key'){if(d.tp==='keydown'){window.hhHeld[d.k]=true;if(d.k==='a'||d.k==='d')window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');}else{window.hhHeld[d.k]=false;if(d.k==='a'||d.k==='d')clearRun();fk(d.k,d.cd,d.kc,'keyup');}}"
+        js += "if(d.hh==='run'){clearRun();window.hhHeld[d.k]=true;window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');window.hhT1=setTimeout(function(){if(!window.hhHeld[d.k]){fk(d.k,d.cd,d.kc,'keyup');return;}fk(d.k,d.cd,d.kc,'keyup');window.hhT2=setTimeout(function(){if(window.hhHeld[d.k])fk(d.k,d.cd,d.kc,'keydown');},32);},32);}"
+        js += "if(d.hh==='stopall'){clearRun();window.hhHeld={};window.hhWasMoving=false;fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');fk('w','KeyW',87,'keyup');fk('s','KeyS',83,'keyup');}"
+        js += "if(d.hh==='tap'){var r=c.getBoundingClientRect(),tx=r.left+window.innerWidth*d.nx,ty=r.top+window.innerHeight*d.ny;c.focus();fm('mousemove',tx,ty);fm('mousedown',tx,ty);fm('mouseup',tx,ty);fm('click',tx,ty);}"
+js += "if(d.hh==='chat'&&d.msg){c.focus();fk('Enter','Enter',13,'keydown',c);fk('Enter','Enter',13,'keypress',c);fk('Enter','Enter',13,'keyup',c);var r=c.getBoundingClientRect(),cx=r.left+r.width0.14,cy=r.top+r.height0.955;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);setTimeout(function(){var gi=document.activeElement;if(!gi||(gi.tagName!=='INPUT'&&gi.tagName!=='TEXTAREA'&&!gi.isContentEditable)){gi=document.querySelector('input,textarea,[contenteditable=true]');}var tgt=gi||c;if(tgt.focus)tgt.focus();if(gi&&(gi.tagName==='INPUT'||gi.tagName==='TEXTAREA')){var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;if(setter&&gi.tagName==='INPUT')setter.call(gi,d.msg);else gi.value=d.msg;}else if(gi&&gi.isContentEditable){gi.textContent=d.msg;}for(var i=0;i<d.msg.length;i++){var ch=d.msg[i],cc=ch.charCodeAt(0),uc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),uc,'keydown',tgt);fk(ch,'Key'+ch.toUpperCase(),cc,'keypress',tgt);fk(ch,'Key'+ch.toUpperCase(),uc,'keyup',tgt);}try{tgt.dispatchEvent(new Event('input',{bubbles:true}));tgt.dispatchEvent(new Event('change',{bubbles:true}));}catch(err){}setTimeout(function(){fk('Enter','Enter',13,'keydown',tgt);fk('Enter','Enter',13,'keypress',tgt);fk('Enter','Enter',13,'keyup',tgt);c.focus();},160);},260);}"
+js += "});}}"
+js += "fixCanvas();})();"
+return js
+}
+func postToAllFrames(jsonPayload: String) {
 let js = "(function(){var p=(jsonPayload);function b(w){try{w.postMessage(p,'*');}catch(e){}for(var i=0;i<w.frames.length;i++){try{b(w.frames[i]);}catch(e){}}}b(window);})();"
 webView.evaluateJavaScript(js, completionHandler: nil)
 }
