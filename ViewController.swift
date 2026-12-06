@@ -1,7 +1,7 @@
 import UIKit
 import WebKit
 
-class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegate, UIGestureRecognizerDelegate {
+class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegate {
     var webView: WKWebView!
     let gameURL = "https://helmet-heroes.com"
 
@@ -20,7 +20,6 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var btnLite: UIButton!
     var btnJoyJump: UIButton!
     var btnJoyDrop: UIButton!
-    var lblOpacity: UILabel!
     var lblOffset: UILabel!
     var btnTog: UIButton!
     var btnChatTop: UIButton!
@@ -42,7 +41,6 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var isEditingLayout = false
     var padVisible = true
     var sideOffset: CGFloat = 0
-    var padOpacity: CGFloat = 1.0
     var joyStates: [String: Bool] = ["w": false, "a": false, "s": false, "d": false]
     var lastDirTime: [String: TimeInterval] = ["a": 0, "d": 0]
     var didSetupUI = false
@@ -56,8 +54,8 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         UIApplication.shared.isIdleTimerDisabled = true
 
         liteMode = UserDefaults.standard.bool(forKey: "hh_liteMode")
-        URLCache.shared.memoryCapacity = liteMode ? 4 * 1024 * 1024 : 12 * 1024 * 1024
-        URLCache.shared.diskCapacity = liteMode ? 12 * 1024 * 1024 : 36 * 1024 * 1024
+        URLCache.shared.memoryCapacity = liteMode ? 2 * 1024 * 1024 : 8 * 1024 * 1024
+        URLCache.shared.diskCapacity = liteMode ? 8 * 1024 * 1024 : 32 * 1024 * 1024
 
         let cfg = WKWebViewConfiguration()
         cfg.allowsInlineMediaPlayback = true
@@ -77,40 +75,8 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         webView.navigationDelegate = self
         view.addSubview(webView)
 
-        let screenTap = UITapGestureRecognizer(target: self, action: #selector(handleScreenTap(_:)))
-        screenTap.cancelsTouchesInView = false
-        screenTap.delegate = self
-        webView.addGestureRecognizer(screenTap)
-
         if let u = URL(string: gameURL) {
             webView.load(URLRequest(url: u))
-        }
-    }
-
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        webView.evaluateJavaScript(screenAndBridgeJS(), completionHandler: nil)
-    }
-
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
-        return true
-    }
-
-    @objc func handleScreenTap(_ g: UITapGestureRecognizer) {
-        guard !isEditingLayout, menuView.isHidden, chatBar.isHidden else { return }
-        let pt = g.location(in: webView)
-        let w = webView.bounds.width
-        let h = webView.bounds.height
-        guard w > 0, h > 0 else { return }
-        let nx = Double(pt.x / w)
-        let ny = Double(pt.y / h)
-        let dict: [String: Any] = [
-            "hh": "tap",
-            "nx": nx,
-            "ny": ny
-        ]
-        if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
-           let json = String(data: data, encoding: .utf8) {
-            postToAllFrames(jsonPayload: json)
         }
     }
 
@@ -133,7 +99,7 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         js += "var orig=HTMLCanvasElement.prototype.getContext;"
         js += "HTMLCanvasElement.prototype.getContext=function(t,a){"
         js += "if(t==='webgl'||t==='webgl2'||t==='experimental-webgl'){"
-        js += "a=Object.assign({},a,{antialias:false,powerPreference:'low-power',preserveDrawingBuffer:false});"
+        js += "a=Object.assign({},a,{antialias:false,powerPreference:'low-power',preserveDrawingBuffer:false,depth:false,stencil:false});"
         js += "}"
         js += "return orig.call(this,t,a);"
         js += "};"
@@ -146,39 +112,32 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         c1 += "iframe[src*=facebook],.fb-page,.fb_iframe_widget,footer,.footer,header,nav,.itchio_bar{display:none!important;}"
         c1 += "iframe:not([src*=facebook]){width:100vw!important;height:calc(100vh + 38px)!important;max-width:100vw!important;max-height:none!important;position:fixed!important;top:0!important;left:0!important;border:none!important;z-index:1!important;}"
 
-        var c2 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;user-select:none!important;-webkit-user-select:none!important;}"
+        var c2 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;user-select:none;-webkit-user-select:none;}"
         c2 += ".footer,.itchio_bar,a[href*=itch],button[title*=Fullscreen]{display:none!important;}"
         c2 += "input,textarea{font-size:16px!important;-webkit-user-select:text!important;user-select:text!important;}"
-        c2 += "canvas{width:100vw!important;height:calc(100vh - 38px)!important;max-width:100vw!important;max-height:calc(100vh - 38px)!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;}"
+        c2 += "canvas{width:100vw!important;height:calc(100vh - 38px)!important;max-width:100vw!important;max-height:calc(100vh - 38px)!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;image-rendering:optimizeSpeed;}"
 
-        var js = "(function(){"
-        js += "function fixMain(){"
-        js += "var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';"
-        js += "if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='\(c1)';document.head.appendChild(s);}"
-        js += "var ifs=document.querySelectorAll('iframe:not([src*=facebook])');for(var i=0;i<ifs.length;i++){ifs[i].style.cssText='width:100vw!important;height:calc(100vh + 38px)!important;max-width:100vw!important;max-height:none!important;position:fixed!important;top:0!important;left:0!important;border:none!important;z-index:1!important;';}"
-        js += "}"
-        js += "if(window.self===window.top){fixMain();setInterval(fixMain,1000);return;}"
-        js += "function fixCanvas(){"
-        js += "var c=document.querySelector('canvas');if(!c){setTimeout(fixCanvas,400);return;}"
-        js += "if(!document.getElementById('hh-css2')){var s=document.createElement('style');s.id='hh-css2';s.textContent='\(c2)';document.head.appendChild(s);}"
-        js += "c.style.cssText='width:100vw!important;height:calc(100vh - 38px)!important;max-width:100vw!important;max-height:calc(100vh - 38px)!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;';"
+        var js = "(function(){function fixMain(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='\(c1)';document.head.appendChild(s);}}"
+        js += "if(window.self===window.top){fixMain();setTimeout(fixMain,1200);setTimeout(fixMain,3500);return;}"
+        js += "function fixCanvas(){var c=document.querySelector('canvas');if(!c){setTimeout(fixCanvas,600);return;}if(!document.getElementById('hh-css2')){var s=document.createElement('style');s.id='hh-css2';s.textContent='\(c2)';document.head.appendChild(s);}"
         js += "if(!window.hhBound){window.hhBound=true;window.hhT1=null;window.hhT2=null;window.hhHeld={};window.hhWasMoving=false;"
         js += "function clearRun(){if(window.hhT1){clearTimeout(window.hhT1);window.hhT1=null;}if(window.hhT2){clearTimeout(window.hhT2);window.hhT2=null;}}"
         js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
         js += "function fk(k,cd,kc,tp,tgt){var el=tgt||c;var cc=(tp==='keypress')?kc:0;var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,charCode:cc,which:kc,bubbles:true,cancelable:true});el.dispatchEvent(ev);if(el!==document)document.dispatchEvent(ev);if(el!==window)window.dispatchEvent(ev);}"
+        js += "c.addEventListener('touchstart',function(ev){if(!ev.touches||!ev.touches.length)return;var t=ev.touches[0];c.focus();fm('mousemove',t.clientX,t.clientY);fm('mousedown',t.clientX,t.clientY);setTimeout(function(){fm('mouseup',t.clientX,t.clientY);fm('click',t.clientX,t.clientY);},40);},{passive:true});"
         js += "setInterval(function(){if(!window.hhHeld['a']&&!window.hhHeld['d']&&window.hhWasMoving){window.hhWasMoving=false;clearRun();fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');}},250);"
         js += "window.addEventListener('message',function(e){var d=e.data;if(!d||!d.hh)return;"
         js += "if(d.hh==='key'){if(d.tp==='keydown'){window.hhHeld[d.k]=true;if(d.k==='a'||d.k==='d')window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');}else{window.hhHeld[d.k]=false;if(d.k==='a'||d.k==='d')clearRun();fk(d.k,d.cd,d.kc,'keyup');}}"
         js += "if(d.hh==='run'){clearRun();window.hhHeld[d.k]=true;window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');window.hhT1=setTimeout(function(){if(!window.hhHeld[d.k]){fk(d.k,d.cd,d.kc,'keyup');return;}fk(d.k,d.cd,d.kc,'keyup');window.hhT2=setTimeout(function(){if(window.hhHeld[d.k])fk(d.k,d.cd,d.kc,'keydown');},32);},32);}"
         js += "if(d.hh==='stopall'){clearRun();window.hhHeld={};window.hhWasMoving=false;fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');fk('w','KeyW',87,'keyup');fk('s','KeyS',83,'keyup');}"
-js += "if(d.hh==='tap'){var r=c.getBoundingClientRect(),tx=r.left+r.widthd.nx,ty=r.top+r.heightd.ny;c.focus();fm('mousemove',tx,ty);fm('mousedown',tx,ty);fm('mouseup',tx,ty);fm('click',tx,ty);}"
-js += "if(d.hh==='chat'&&d.msg){c.focus();fk('Enter','Enter',13,'keydown',c);fk('Enter','Enter',13,'keypress',c);fk('Enter','Enter',13,'keyup',c);var r=c.getBoundingClientRect(),cx=r.left+r.width0.14,cy=r.top+r.height0.955;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);setTimeout(function(){var gi=document.activeElement;if(!gi||(gi.tagName!=='INPUT'&&gi.tagName!=='TEXTAREA'&&!gi.isContentEditable)){gi=document.querySelector('input,textarea,[contenteditable=true]');}var tgt=gi||c;if(tgt.focus)tgt.focus();if(gi&&(gi.tagName==='INPUT'||gi.tagName==='TEXTAREA')){var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;if(setter&&gi.tagName==='INPUT')setter.call(gi,d.msg);else gi.value=d.msg;}else if(gi&&gi.isContentEditable){gi.textContent=d.msg;}for(var i=0;i<d.msg.length;i++){var ch=d.msg[i],cc=ch.charCodeAt(0),uc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),uc,'keydown',tgt);fk(ch,'Key'+ch.toUpperCase(),cc,'keypress',tgt);fk(ch,'Key'+ch.toUpperCase(),uc,'keyup',tgt);}try{tgt.dispatchEvent(new Event('input',{bubbles:true}));tgt.dispatchEvent(new Event('change',{bubbles:true}));}catch(err){}setTimeout(function(){fk('Enter','Enter',13,'keydown',tgt);fk('Enter','Enter',13,'keypress',tgt);fk('Enter','Enter',13,'keyup',tgt);c.focus();},160);},260);}"
-js += "});}}"
-js += "fixCanvas();setInterval(fixCanvas,1500);})();"
-return js
-}
-func postToAllFrames(jsonPayload: String) {
-let js = "(function(){var p=(jsonPayload);function b(w){try{w.postMessage(p,'*');}catch(e){}for(var i=0;i<w.frames.length;i++){try{b(w.frames[i]);}catch(e){}}}b(window);})();"
+        js += "if(d.hh==='chat'&&d.msg){c.focus();fk('Enter','Enter',13,'keydown',c);fk('Enter','Enter',13,'keypress',c);fk('Enter','Enter',13,'keyup',c);var r=c.getBoundingClientRect(),cx=r.left+r.width*0.14,cy=r.top+r.height*0.955;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);setTimeout(function(){var gi=document.activeElement;if(!gi||(gi.tagName!=='INPUT'&&gi.tagName!=='TEXTAREA'&&!gi.isContentEditable)){gi=document.querySelector('input,textarea,[contenteditable=true]');}var tgt=gi||c;if(tgt.focus)tgt.focus();if(gi&&(gi.tagName==='INPUT'||gi.tagName==='TEXTAREA')){var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;if(setter&&gi.tagName==='INPUT')setter.call(gi,d.msg);else gi.value=d.msg;}else if(gi&&gi.isContentEditable){gi.textContent=d.msg;}for(var i=0;i<d.msg.length;i++){var ch=d.msg[i],cc=ch.charCodeAt(0),uc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),uc,'keydown',tgt);fk(ch,'Key'+ch.toUpperCase(),cc,'keypress',tgt);fk(ch,'Key'+ch.toUpperCase(),uc,'keyup',tgt);}try{tgt.dispatchEvent(new Event('input',{bubbles:true}));tgt.dispatchEvent(new Event('change',{bubbles:true}));}catch(err){}setTimeout(function(){fk('Enter','Enter',13,'keydown',tgt);fk('Enter','Enter',13,'keypress',tgt);fk('Enter','Enter',13,'keyup',tgt);c.focus();},160);},260);}"
+        js += "});}}"
+        js += "fixCanvas();})();"
+        return js
+    }
+
+    func postToAllFrames(jsonPayload: String) {
+        let js = "(function(){var p=\(jsonPayload);function b(w){try{w.postMessage(p,'*');}catch(e){}for(var i=0;i<w.frames.length;i++){try{b(w.frames[i]);}catch(e){}}}b(window);})();"
 webView.evaluateJavaScript(js, completionHandler: nil)
 }
 func sendGameKey(key: String, code: String, keyCode: Int, isDown: Bool) {
@@ -220,7 +179,6 @@ ud.set(joyJump, forKey: "hh_joyJump")
 ud.set(joyDrop, forKey: "hh_joyDrop")
 ud.set(liteMode, forKey: "hh_liteMode")
 ud.set(Double(sideOffset), forKey: "hh_sideOffset")
-ud.set(Double(padOpacity), forKey: "hh_padOpacity")
 var savedPoints: [String: [Double]] = [:]
 for (id, pt) in customOrigins {
 savedPoints[id] = [Double(pt.x), Double(pt.y)]
@@ -249,10 +207,6 @@ joyDrop = ud.bool(forKey: "hh_joyDrop")
 btnJoyDrop.setTitle(joyDrop ? "Joy Drop: ON" : "Joy Drop: OFF", for: .normal)
 }
 updateLiteBtnUI()
-if ud.object(forKey: "hh_padOpacity") != nil {
-padOpacity = CGFloat(ud.double(forKey: "hh_padOpacity"))
-}
-applyOpacity()
 if ud.object(forKey: "hh_sideOffset") != nil {
 sideOffset = CGFloat(ud.double(forKey: "hh_sideOffset"))
 }
@@ -518,7 +472,7 @@ b.layer.borderColor = UIColor.white.withAlphaComponent(0.6).cgColor
 return b
 }
 func setupMenu(w: CGFloat, h: CGFloat) {
-menuView = UIView(frame: CGRect(x: (w - 300) / 2, y: (h - 332) / 2, width: 300, height: 332))
+menuView = UIView(frame: CGRect(x: (w - 300) / 2, y: (h - 284) / 2, width: 300, height: 284))
 menuView.backgroundColor = UIColor(white: 0.08, alpha: 0.94)
 menuView.layer.cornerRadius = 16
 menuView.layer.borderWidth = 2
@@ -531,49 +485,37 @@ title.textColor = .lightGray
 title.font = UIFont.systemFont(ofSize: 12, weight: .semibold)
 title.textAlignment = .center
 menuView.addSubview(title)
-btnEdit = makeMenuBtn(title: "Customize Size & Position", frame: CGRect(x: 14, y: 34, width: 272, height: 32))
+btnEdit = makeMenuBtn(title: "Customize Size & Position", frame: CGRect(x: 14, y: 34, width: 272, height: 34))
 btnEdit.addTarget(self, action: #selector(toggleEditLayout), for: .touchUpInside)
 menuView.addSubview(btnEdit)
-btnMode = makeMenuBtn(title: "Mode: D-PAD (Tap to Switch)", frame: CGRect(x: 14, y: 72, width: 272, height: 32))
+btnMode = makeMenuBtn(title: "Mode: D-PAD (Tap to Switch)", frame: CGRect(x: 14, y: 74, width: 272, height: 34))
 btnMode.addTarget(self, action: #selector(switchMode), for: .touchUpInside)
 menuView.addSubview(btnMode)
-btnJoyJump = makeMenuBtn(title: "Joy Jump: ON", frame: CGRect(x: 14, y: 110, width: 132, height: 32))
+btnJoyJump = makeMenuBtn(title: "Joy Jump: ON", frame: CGRect(x: 14, y: 114, width: 132, height: 34))
 btnJoyJump.addTarget(self, action: #selector(toggleJoyJump), for: .touchUpInside)
 menuView.addSubview(btnJoyJump)
-btnJoyDrop = makeMenuBtn(title: "Joy Drop: ON", frame: CGRect(x: 154, y: 110, width: 132, height: 32))
+btnJoyDrop = makeMenuBtn(title: "Joy Drop: ON", frame: CGRect(x: 154, y: 114, width: 132, height: 34))
 btnJoyDrop.addTarget(self, action: #selector(toggleJoyDrop), for: .touchUpInside)
 menuView.addSubview(btnJoyDrop)
-btnLite = makeMenuBtn(title: "Lite Mode (Anti-Lag): OFF", frame: CGRect(x: 14, y: 148, width: 272, height: 32))
+btnLite = makeMenuBtn(title: "Lite Mode (Anti-Lag): OFF", frame: CGRect(x: 14, y: 154, width: 272, height: 34))
 btnLite.addTarget(self, action: #selector(toggleLiteMode), for: .touchUpInside)
 menuView.addSubview(btnLite)
-lblOpacity = UILabel(frame: CGRect(x: 14, y: 186, width: 272, height: 16))
-lblOpacity.text = "Button Opacity: 100%"
-lblOpacity.textColor = .white
-lblOpacity.font = UIFont.systemFont(ofSize: 11, weight: .medium)
-lblOpacity.textAlignment = .center
-menuView.addSubview(lblOpacity)
-let btnOpMinus = makeMenuBtn(title: "- Less Visible", frame: CGRect(x: 14, y: 204, width: 132, height: 28))
-btnOpMinus.addTarget(self, action: #selector(opacityMinus), for: .touchUpInside)
-menuView.addSubview(btnOpMinus)
-let btnOpPlus = makeMenuBtn(title: "+ More Visible", frame: CGRect(x: 154, y: 204, width: 132, height: 28))
-btnOpPlus.addTarget(self, action: #selector(opacityPlus), for: .touchUpInside)
-menuView.addSubview(btnOpPlus)
-lblOffset = UILabel(frame: CGRect(x: 14, y: 236, width: 272, height: 16))
+lblOffset = UILabel(frame: CGRect(x: 14, y: 192, width: 272, height: 16))
 lblOffset.text = "Side Offset: 0px"
 lblOffset.textColor = .white
 lblOffset.font = UIFont.systemFont(ofSize: 11)
 lblOffset.textAlignment = .center
 menuView.addSubview(lblOffset)
-let btnMinus = makeMenuBtn(title: "-", frame: CGRect(x: 14, y: 254, width: 84, height: 28))
+let btnMinus = makeMenuBtn(title: "-", frame: CGRect(x: 14, y: 210, width: 84, height: 28))
 btnMinus.addTarget(self, action: #selector(offsetMinus), for: .touchUpInside)
 menuView.addSubview(btnMinus)
-let btnPlus = makeMenuBtn(title: "+", frame: CGRect(x: 108, y: 254, width: 84, height: 28))
+let btnPlus = makeMenuBtn(title: "+", frame: CGRect(x: 108, y: 210, width: 84, height: 28))
 btnPlus.addTarget(self, action: #selector(offsetPlus), for: .touchUpInside)
 menuView.addSubview(btnPlus)
-let btnReset = makeMenuBtn(title: "Reset All", frame: CGRect(x: 202, y: 254, width: 84, height: 28))
+let btnReset = makeMenuBtn(title: "Reset All", frame: CGRect(x: 202, y: 210, width: 84, height: 28))
 btnReset.addTarget(self, action: #selector(resetLayout), for: .touchUpInside)
 menuView.addSubview(btnReset)
-let btnClose = makeMenuBtn(title: "Close Menu", frame: CGRect(x: 14, y: 290, width: 272, height: 28))
+let btnClose = makeMenuBtn(title: "Close Menu", frame: CGRect(x: 14, y: 244, width: 272, height: 28))
 btnClose.addTarget(self, action: #selector(closeMenu), for: .touchUpInside)
 menuView.addSubview(btnClose)
 }
@@ -713,20 +655,6 @@ joyDrop.toggle()
 btnJoyDrop.setTitle(joyDrop ? "Joy Drop: ON" : "Joy Drop: OFF", for: .normal)
 saveLayout()
 }
-@objc func opacityMinus() {
-padOpacity = max(0.2, ((padOpacity - 0.1) * 10).rounded() / 10)
-applyOpacity()
-saveLayout()
-}
-@objc func opacityPlus() {
-padOpacity = min(1.0, ((padOpacity + 0.1) * 10).rounded() / 10)
-applyOpacity()
-saveLayout()
-}
-func applyOpacity() {
-padView.alpha = padOpacity
-lblOpacity.text = "Button Opacity: (Int(round(padOpacity * 100)))%"
-}
 @objc func offsetMinus() {
 sideOffset = max(-20, sideOffset - 6)
 customOrigins.removeAll()
@@ -741,10 +669,8 @@ saveLayout()
 }
 @objc func resetLayout() {
 sideOffset = 0
-padOpacity = 1.0
 customOrigins.removeAll()
 customScales.removeAll()
-applyOpacity()
 applyOffsetsAndScales()
 updateSelectedLabel()
 saveLayout()
