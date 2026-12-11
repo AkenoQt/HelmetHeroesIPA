@@ -1,14 +1,18 @@
 name: Build IPA
+
 on:
-  workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
+  workflow_dispatch:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-latest # Uses Apple Silicon (arm64) for fast pre-built Homebrew bottles
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -18,22 +22,24 @@ jobs:
 
       - name: Build Unsigned App
         run: |
-          xcodebuild -project HelmetHeroes.xcodeproj \
+          xcodebuild clean build \
+            -project *.xcodeproj \
             -scheme HelmetHeroes \
             -configuration Release \
             -sdk iphoneos \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
+            -derivedDataPath build \
             CODE_SIGN_IDENTITY="" \
-            CONFIGURATION_BUILD_DIR=build
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
 
       - name: Package IPA
         run: |
           mkdir -p Payload
-          cp -r build/HelmetHeroes.app Payload/
+          cp -r build/Build/Products/Release-iphoneos/*.app Payload/
           zip -r HelmetHeroes.ipa Payload
+          rm -rf Payload
 
-      - name: Upload IPA
+      - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
           name: HelmetHeroes-IPA
