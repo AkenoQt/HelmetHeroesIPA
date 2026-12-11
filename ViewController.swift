@@ -17,8 +17,8 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var btnRun: UIButton!
     var btnEdit: UIButton!
     var btnMode: UIButton!
-    var btnQuality: UIButton!
-    var btnFPS: UIButton!
+    var btnGfx: UIButton!
+    var btnFps: UIButton!
     var btnJoyJump: UIButton!
     var btnJoyDrop: UIButton!
     var lblOffset: UILabel!
@@ -38,14 +38,13 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var autoRun = false
     var joyJump = true
     var joyDrop = true
-    // 0 = Low, 1 = Medium, 2 = High
-    var graphicsQuality: Int = 1
-    // false = 60 FPS, true = 120 MAX
-    var isMaxFPS: Bool = false
+    var gfxQuality = 1
+    var fpsMode = 60
     var isEditingLayout = false
     var padVisible = true
     var sideOffset: CGFloat = 0
     var joyStates: [String: Bool] = ["w": false, "a": false, "s": false, "d": false]
+    var lastDirTime: [String: TimeInterval] = ["a": 0, "d": 0]
     var didSetupUI = false
 
     override var prefersStatusBarHidden: Bool { return true }
@@ -57,36 +56,23 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         UIApplication.shared.isIdleTimerDisabled = true
 
         let ud = UserDefaults.standard
-        if ud.object(forKey: "hh_graphicsQuality") != nil {
-            graphicsQuality = ud.integer(forKey: "hh_graphicsQuality")
+        if ud.object(forKey: "hh_gfxQuality") != nil {
+            gfxQuality = ud.integer(forKey: "hh_gfxQuality")
         } else if ud.bool(forKey: "hh_liteMode") {
-            graphicsQuality = 0
+            gfxQuality = 0
         }
-        isMaxFPS = ud.bool(forKey: "hh_isMaxFPS")
+        if ud.object(forKey: "hh_fpsMode") != nil {
+            fpsMode = ud.integer(forKey: "hh_fpsMode")
+        }
 
-        switch graphicsQuality {
-        case 0:
-            URLCache.shared.memoryCapacity = 1 * 1024 * 1024
-            URLCache.shared.diskCapacity = 4 * 1024 * 1024
-        case 1:
-            URLCache.shared.memoryCapacity = 3 * 1024 * 1024
-            URLCache.shared.diskCapacity = 12 * 1024 * 1024
-        default:
-            URLCache.shared.memoryCapacity = 6 * 1024 * 1024
-            URLCache.shared.diskCapacity = 24 * 1024 * 1024
-        }
+        URLCache.shared.memoryCapacity = gfxQuality == 0 ? 4 * 1024 * 1024 : 12 * 1024 * 1024
+        URLCache.shared.diskCapacity = gfxQuality == 0 ? 12 * 1024 * 1024 : 36 * 1024 * 1024
 
         let cfg = WKWebViewConfiguration()
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
-        cfg.processPool = WKProcessPool()
-
-        cfg.userContentController.addUserScript(
-            WKUserScript(source: graphicsAndFPSJS(quality: graphicsQuality, maxFPS: isMaxFPS), injectionTime: .atDocumentStart, forMainFrameOnly: false)
-        )
-        cfg.userContentController.addUserScript(
-            WKUserScript(source: fullScreenAndBridgeJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false)
-        )
+        cfg.userContentController.addUserScript(WKUserScript(source: perfAndGraphicsJS(), injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        cfg.userContentController.addUserScript(WKUserScript(source: screenAndBridgeJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
 
         webView = WKWebView(frame: view.bounds, configuration: cfg)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -98,21 +84,8 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         webView.navigationDelegate = self
         view.addSubview(webView)
 
-        loadGame()
-    }
-
-    func loadGame() {
         if let u = URL(string: gameURL) {
-            var req = URLRequest(url: u)
-            req.cachePolicy = .reloadRevalidatingCacheData
-            webView.load(req)
-        }
-    }
-
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        URLCache.shared.removeAllCachedResponses()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-            self?.loadGame()
+            webView.load(URLRequest(url: u))
         }
     }
 
@@ -130,79 +103,76 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         }
     }
 
-    func graphicsAndFPSJS(quality: Int, maxFPS: Bool) -> String {
-        let dpr: String
+    func perfAndGraphicsJS() -> String {
+        let targetDpr: String
         let antialias: String
         let powerPref: String
-        let imgRender: String
-
-        switch quality {
-        case 0: // Low
-            dpr = "0.85"
+        switch gfxQuality {
+        case 0:
+            targetDpr = "0.65"
             antialias = "false"
-            powerPref = "'low-power'"
-            imgRender = "pixelated"
-        case 1: // Medium
-            dpr = "1.15"
+            powerPref = "low-power"
+        case 1:
+            targetDpr = "1.0"
             antialias = "false"
-            powerPref = "'default'"
-            imgRender = "optimizeSpeed"
-        default: // High
-            dpr = "1.5"
+            powerPref = "default"
+        default:
+            targetDpr = "Math.min(window.devicePixelRatio || 2, 2.5)"
             antialias = "true"
-            powerPref = "'high-performance'"
-            imgRender = "auto"
+            powerPref = "high-performance"
         }
 
         var js = "(function(){"
-        js += "window.__hhMaxFPS=\(maxFPS ? "true" : "false");"
-        js += "try{Object.defineProperty(window,'devicePixelRatio',{get:function(){return \(dpr);}});}catch(e){}"
-        js += "var origCtx=HTMLCanvasElement.prototype.getContext;"
+        js += "try{var dpr=\(targetDpr);Object.defineProperty(window,'devicePixelRatio',{get:function(){return dpr;},configurable:true});}catch(e){}"
+        js += "var orig=HTMLCanvasElement.prototype.getContext;"
         js += "HTMLCanvasElement.prototype.getContext=function(t,a){"
         js += "if(t==='webgl'||t==='webgl2'||t==='experimental-webgl'){"
-        js += "a=Object.assign({},a,{antialias:\(antialias),powerPreference:\(powerPref),preserveDrawingBuffer:false,depth:false,stencil:false});"
+        js += "a=Object.assign({},a,{antialias:\(antialias),powerPreference:'\(powerPref)',preserveDrawingBuffer:false,desynchronized:true});"
+        js += "}else if(t==='2d'){"
+        js += "a=Object.assign({},a,{alpha:false,desynchronized:true});"
         js += "}"
-        js += "this.style.imageRendering='\(imgRender)';"
-        js += "return origCtx.call(this,t,a);"
+        js += "var ctx=orig.call(this,t,a);"
+        js += "if(ctx&&t==='2d'&&\(gfxQuality)==0){try{ctx.imageSmoothingEnabled=false;}catch(e){}}"
+        js += "return ctx;"
         js += "};"
-        // Frame rate limiter when 60 FPS mode is active (120 MAX runs native unthrottled rAF)
-        js += "var origRAF=window.requestAnimationFrame;"
-        js += "var lastFrame=0;"
-        js += "window.requestAnimationFrame=function(cb){"
-        js += "if(window.__hhMaxFPS){return origRAF.call(window,cb);}"
-        js += "return origRAF.call(window,function(ts){"
-        js += "if(ts-lastFrame<15.5){window.requestAnimationFrame(cb);return;}"
-        js += "lastFrame=ts;cb(ts);"
-        js += "});"
-        js += "};"
+
+        if fpsMode == 60 {
+            js += "var origRAF=window.requestAnimationFrame;"
+            js += "var lastT=0,minStep=1000/61;"
+            js += "window.requestAnimationFrame=function(cb){"
+            js += "return origRAF.call(window,function(now){"
+            js += "if(now-lastT<minStep){origRAF.call(window,function(n2){lastT=n2;cb(n2);});return;}"
+            js += "lastT=now;cb(now);"
+            js += "});};"
+        }
         js += "})();"
         return js
     }
 
-    func fullScreenAndBridgeJS() -> String {
+    func screenAndBridgeJS() -> String {
         var c1 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;}"
-        c1 += "iframe[src*=facebook],.fb-page,.fb_iframe_widget,footer,.footer,header,nav,.itchio_bar,#header,#footer,.navbar,.banner{display:none!important;}"
-        c1 += "iframe:not([src*=facebook]){width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;border:none!important;z-index:1!important;}"
+        c1 += "iframe[src*=facebook],.fb-page,.fb_iframe_widget,footer,.footer,header,nav,.itchio_bar{display:none!important;}"
+        c1 += "iframe:not([src*=facebook]){width:100vw!important;height:calc(100vh + 38px)!important;max-width:100vw!important;max-height:none!important;position:fixed!important;top:0!important;left:0!important;border:none!important;z-index:1!important;}"
 
         var c2 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;user-select:none;-webkit-user-select:none;}"
         c2 += ".footer,.itchio_bar,a[href*=itch],button[title*=Fullscreen]{display:none!important;}"
         c2 += "input,textarea{font-size:16px!important;-webkit-user-select:text!important;user-select:text!important;}"
-        c2 += "canvas{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;}"
+        c2 += "canvas{width:100vw!important;height:calc(100vh - 38px)!important;max-width:100vw!important;max-height:calc(100vh - 38px)!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;image-rendering:optimizeSpeed;}"
 
         var js = "(function(){function fixMain(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='\(c1)';document.head.appendChild(s);}}"
-        js += "if(window.self===window.top){fixMain();setTimeout(fixMain,1000);setTimeout(fixMain,3000);return;}"
-        js += "function fixCanvas(){var c=document.querySelector('canvas');if(!c){setTimeout(fixCanvas,500);return;}if(!document.getElementById('hh-css2')){var s=document.createElement('style');s.id='hh-css2';s.textContent='\(c2)';document.head.appendChild(s);}"
+        js += "if(window.self===window.top){fixMain();setTimeout(fixMain,1200);setTimeout(fixMain,3500);return;}"
+        js += "function fixCanvas(){var c=document.querySelector('canvas');if(!c){setTimeout(fixCanvas,600);return;}if(!document.getElementById('hh-css2')){var s=document.createElement('style');s.id='hh-css2';s.textContent='\(c2)';document.head.appendChild(s);try{window.dispatchEvent(new Event('resize'));}catch(e){}}"
         js += "if(!window.hhBound){window.hhBound=true;window.hhT1=null;window.hhT2=null;window.hhHeld={};window.hhWasMoving=false;"
         js += "function clearRun(){if(window.hhT1){clearTimeout(window.hhT1);window.hhT1=null;}if(window.hhT2){clearTimeout(window.hhT2);window.hhT2=null;}}"
         js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
         js += "function fk(k,cd,kc,tp,tgt){var el=tgt||c;var cc=(tp==='keypress')?kc:0;var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,charCode:cc,which:kc,bubbles:true,cancelable:true});el.dispatchEvent(ev);if(el!==document)document.dispatchEvent(ev);if(el!==window)window.dispatchEvent(ev);}"
+        js += "c.addEventListener('touchstart',function(ev){if(!ev.touches||!ev.touches.length)return;var t=ev.touches[0];c.focus();fm('mousemove',t.clientX,t.clientY);fm('mousedown',t.clientX,t.clientY);setTimeout(function(){fm('mouseup',t.clientX,t.clientY);fm('click',t.clientX,t.clientY);},40);},{passive:true});"
         js += "setInterval(function(){if(!window.hhHeld['a']&&!window.hhHeld['d']&&window.hhWasMoving){window.hhWasMoving=false;clearRun();fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');}},250);"
         js += "window.addEventListener('message',function(e){var d=e.data;if(!d||!d.hh)return;"
-        js += "if(d.hh==='fps'){window.__hhMaxFPS=!!d.max;}"
-js += "if(d.hh==='key'){if(d.tp==='keydown'){window.hhHeld[d.k]=true;if(d.k==='a'||d.k==='d')window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');}else{window.hhHeld[d.k]=false;if(d.k==='a'||d.k==='d')clearRun();fk(d.k,d.cd,d.kc,'keyup');}}"
-js += "if(d.hh==='run'){clearRun();window.hhHeld[d.k]=true;window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');window.hhT1=setTimeout(function(){if(!window.hhHeld[d.k]){fk(d.k,d.cd,d.kc,'keyup');return;}fk(d.k,d.cd,d.kc,'keyup');window.hhT2=setTimeout(function(){if(window.hhHeld[d.k])fk(d.k,d.cd,d.kc,'keydown');},32);},32);}"
+        js += "if(d.hh==='key'){if(d.tp==='keydown'){window.hhHeld[d.k]=true;if(d.k==='a'||d.k==='d')window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');}else{window.hhHeld[d.k]=false;if(d.k==='a'||d.k==='d')clearRun();fk(d.k,d.cd,d.kc,'keyup');}}"
+        js += "if(d.hh==='run'){clearRun();window.hhHeld[d.k]=true;window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');window.hhT1=setTimeout(function(){if(!window.hhHeld[d.k]){fk(d.k,d.cd,d.kc,'keyup');return;}fk(d.k,d.cd,d.kc,'keyup');window.hhT2=setTimeout(function(){if(window.hhHeld[d.k])fk(d.k,d.cd,d.kc,'keydown');},32);},32);}"
 js += "if(d.hh==='stopall'){clearRun();window.hhHeld={};window.hhWasMoving=false;fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');fk('w','KeyW',87,'keyup');fk('s','KeyS',83,'keyup');}"
-js += "if(d.hh==='chat'&&d.msg){c.focus();fk('Enter','Enter',13,'keydown',c);fk('Enter','Enter',13,'keypress',c);fk('Enter','Enter',13,'keyup',c);var gi=document.activeElement;if(!gi||(gi.tagName!=='INPUT'&&gi.tagName!=='TEXTAREA'&&!gi.isContentEditable)){gi=document.querySelector('input,textarea,[contenteditable=true]');}if(!gi){var r=c.getBoundingClientRect(),cx=r.left+r.width0.14,cy=r.top+r.height0.95;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);}setTimeout(function(){var inp=document.activeElement;if(!inp||(inp.tagName!=='INPUT'&&inp.tagName!=='TEXTAREA'&&!inp.isContentEditable)){inp=document.querySelector('input,textarea,[contenteditable=true]');}var tgt=inp||c;if(tgt.focus)tgt.focus();if(inp&&(inp.tagName==='INPUT'||inp.tagName==='TEXTAREA')){var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;if(setter&&inp.tagName==='INPUT')setter.call(inp,d.msg);else inp.value=d.msg;}else if(inp&&inp.isContentEditable){inp.textContent=d.msg;}for(var i=0;i<d.msg.length;i++){var ch=d.msg[i],cc=ch.charCodeAt(0),uc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),uc,'keydown',tgt);fk(ch,'Key'+ch.toUpperCase(),cc,'keypress',tgt);fk(ch,'Key'+ch.toUpperCase(),uc,'keyup',tgt);}try{tgt.dispatchEvent(new Event('input',{bubbles:true}));tgt.dispatchEvent(new Event('change',{bubbles:true}));}catch(err){}setTimeout(function(){fk('Enter','Enter',13,'keydown',tgt);fk('Enter','Enter',13,'keypress',tgt);fk('Enter','Enter',13,'keyup',tgt);c.focus();},150);},220);}"
+js += "if(d.hh==='chat'&&d.msg){c.focus();fk('Enter','Enter',13,'keydown',c);fk('Enter','Enter',13,'keypress',c);fk('Enter','Enter',13,'keyup',c);var r=c.getBoundingClientRect(),cx=r.left+r.width0.14,cy=r.top+r.height0.955;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);setTimeout(function(){var gi=document.activeElement;if(!gi||(gi.tagName!=='INPUT'&&gi.tagName!=='TEXTAREA'&&!gi.isContentEditable)){gi=document.querySelector('input,textarea,[contenteditable=true]');}var tgt=gi||c;if(tgt.focus)tgt.focus();if(gi&&(gi.tagName==='INPUT'||gi.tagName==='TEXTAREA')){var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;if(setter&&gi.tagName==='INPUT')setter.call(gi,d.msg);else gi.value=d.msg;}else if(gi&&gi.isContentEditable){gi.textContent=d.msg;}for(var i=0;i<d.msg.length;i++){var ch=d.msg[i],cc=ch.charCodeAt(0),uc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),uc,'keydown',tgt);fk(ch,'Key'+ch.toUpperCase(),cc,'keypress',tgt);fk(ch,'Key'+ch.toUpperCase(),uc,'keyup',tgt);}try{tgt.dispatchEvent(new Event('input',{bubbles:true}));tgt.dispatchEvent(new Event('change',{bubbles:true}));}catch(err){}setTimeout(function(){fk('Enter','Enter',13,'keydown',tgt);fk('Enter','Enter',13,'keypress',tgt);fk('Enter','Enter',13,'keyup',tgt);c.focus();},160);},260);}"
 js += "});}}"
 js += "fixCanvas();})();"
 return js
@@ -248,8 +218,8 @@ let ud = UserDefaults.standard
 ud.set(isDpad, forKey: "hh_isDpad")
 ud.set(joyJump, forKey: "hh_joyJump")
 ud.set(joyDrop, forKey: "hh_joyDrop")
-ud.set(graphicsQuality, forKey: "hh_graphicsQuality")
-ud.set(isMaxFPS, forKey: "hh_isMaxFPS")
+ud.set(gfxQuality, forKey: "hh_gfxQuality")
+ud.set(fpsMode, forKey: "hh_fpsMode")
 ud.set(Double(sideOffset), forKey: "hh_sideOffset")
 var savedPoints: [String: [Double]] = [:]
 for (id, pt) in customOrigins {
@@ -278,7 +248,7 @@ if ud.object(forKey: "hh_joyDrop") != nil {
 joyDrop = ud.bool(forKey: "hh_joyDrop")
 btnJoyDrop.setTitle(joyDrop ? "Joy Drop: ON" : "Joy Drop: OFF", for: .normal)
 }
-updateQualityAndFPSUI()
+updatePerfButtonsUI()
 if ud.object(forKey: "hh_sideOffset") != nil {
 sideOffset = CGFloat(ud.double(forKey: "hh_sideOffset"))
 }
@@ -456,45 +426,10 @@ func updateSelectedLabel() {
 let sc = customScales[selectedControlId] ?? 1.0
 lblSelectedBtn.text = "Selected: (displayName(for: selectedControlId)) ((Int(round(sc * 100)))%)"
 }
-func updateEditVisuals() {
-updateSelectedLabel()
-for (id, v) in allControls {
-if isEditingLayout {
-v.layer.borderColor = (id == selectedControlId)
-? UIColor.systemYellow.cgColor
-: UIColor.cyan.withAlphaComponent(0.8).cgColor
-} else {
-if id == "run" && autoRun {
-v.layer.borderColor = UIColor.systemYellow.cgColor
-} else {
-v.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
-}
-}
-}
-}
 @objc func handleSelectControl(_ g: UITapGestureRecognizer) {
 guard isEditingLayout, let id = g.view?.accessibilityIdentifier else { return }
 selectedControlId = id
 updateEditVisuals()
-}
-@objc func handleDrag(_ g: UIPanGestureRecognizer) {
-guard isEditingLayout, let target = g.view, let id = target.accessibilityIdentifier else { return }
-if g.state == .began {
-selectedControlId = id
-updateEditVisuals()
-}
-let tr = g.translation(in: padView)
-var center = CGPoint(x: target.center.x + tr.x, y: target.center.y + tr.y)
-let halfW = target.bounds.width / 2
-let halfH = target.bounds.height / 2
-center.x = max(halfW, min(padView.bounds.width - halfW, center.x))
-center.y = max(halfH, min(padView.bounds.height - halfH, center.y))
-target.center = center
-g.setTranslation(.zero, in: padView)
-customOrigins[id] = target.frame.origin
-if g.state == .ended || g.state == .cancelled {
-saveLayout()
-}
 }
 @objc func selectedScaleMinus() {
 let cur = customScales[selectedControlId] ?? 1.0
@@ -536,21 +471,6 @@ joyKnob.frame = CGRect(x: (newW - knobSize) / 2, y: (newH - knobSize) / 2, width
 joyKnob.layer.cornerRadius = knobSize / 2
 }
 }
-func applyOffsetsAndScales() {
-let midX = view.bounds.width / 2
-for (id, def) in defaultFrames {
-guard let v = allControls[id] else { continue }
-var f = def
-if def.midX < midX {
-f.origin.x += sideOffset
-} else {
-f.origin.x -= sideOffset
-}
-v.frame = f
-applyScale(to: id)
-}
-lblOffset.text = "Side Offset: (Int(sideOffset))px"
-}
 @objc func toggleAutoRun() {
 guard !isEditingLayout else {
 selectedControlId = "run"
@@ -581,45 +501,6 @@ sendGameKey(key: sender.keyChar, code: sender.keyCodeStr, keyCode: sender.keyCod
 sender.alpha = 1.0
 guard !isEditingLayout else { return }
 sendGameKey(key: sender.keyChar, code: sender.keyCodeStr, keyCode: sender.keyCodeInt, isDown: false)
-}
-func updateJoystick(loc: CGPoint, active: Bool) {
-let radius = joyBase.bounds.width / 2
-let center = CGPoint(x: radius, y: radius)
-if !active {
-joyKnob.center = center
-setJoyKey("w", code: "KeyW", kc: 87, down: false)
-setJoyKey("a", code: "KeyA", kc: 65, down: false)
-setJoyKey("s", code: "KeyS", kc: 83, down: false)
-setJoyKey("d", code: "KeyD", kc: 68, down: false)
-return
-}
-var dx = loc.x - center.x
-var dy = loc.y - center.y
-let dist = hypot(dx, dy)
-let maxR = radius - joyKnob.bounds.width / 2
-if dist > maxR && dist > 0 {
-dx = dx / dist * maxR
-dy = dy / dist * maxR
-}
-joyKnob.center = CGPoint(x: center.x + dx, y: center.y + dy)
-let deadzone = radius * 0.28
-let wantL = dx < -deadzone
-let wantR = dx > deadzone
-let wantU = joyJump && (dy < -radius * 0.45)
-let wantD = joyDrop && (dy > radius * 0.45)
-setJoyKey("a", code: "KeyA", kc: 65, down: wantL)
-setJoyKey("d", code: "KeyD", kc: 68, down: wantR)
-setJoyKey("w", code: "KeyW", kc: 87, down: wantU)
-setJoyKey("s", code: "KeyS", kc: 83, down: wantD)
-}
-func setJoyKey(_ k: String, code: String, kc: Int, down: Bool) {
-if joyStates[k] == down { return }
-joyStates[k] = down
-if down && autoRun && (k == "a" || k == "d") {
-sendGameRun(key: k, code: code, keyCode: kc)
-} else {
-sendGameKey(key: k, code: code, keyCode: kc, isDown: down)
-}
 }
 func makeTopPill(title: String, x: CGFloat) -> UIButton {
 let b = UIButton(frame: CGRect(x: x, y: 12, width: 54, height: 28))
@@ -658,12 +539,12 @@ menuView.addSubview(btnJoyJump)
 btnJoyDrop = makeMenuBtn(title: "Joy Drop: ON", frame: CGRect(x: 154, y: 110, width: 132, height: 32))
 btnJoyDrop.addTarget(self, action: #selector(toggleJoyDrop), for: .touchUpInside)
 menuView.addSubview(btnJoyDrop)
-btnQuality = makeMenuBtn(title: "Quality: MEDIUM", frame: CGRect(x: 14, y: 148, width: 148, height: 32))
-btnQuality.addTarget(self, action: #selector(cycleGraphicsQuality), for: .touchUpInside)
-menuView.addSubview(btnQuality)
-btnFPS = makeMenuBtn(title: "FPS: 60", frame: CGRect(x: 168, y: 148, width: 118, height: 32))
-btnFPS.addTarget(self, action: #selector(toggleFPSMode), for: .touchUpInside)
-menuView.addSubview(btnFPS)
+btnGfx = makeMenuBtn(title: "Graphics: MED", frame: CGRect(x: 14, y: 148, width: 132, height: 32))
+btnGfx.addTarget(self, action: #selector(cycleGraphicsQuality), for: .touchUpInside)
+menuView.addSubview(btnGfx)
+btnFps = makeMenuBtn(title: "FPS: 60 SMOOTH", frame: CGRect(x: 154, y: 148, width: 132, height: 32))
+btnFps.addTarget(self, action: #selector(cycleFpsMode), for: .touchUpInside)
+menuView.addSubview(btnFps)
 lblOffset = UILabel(frame: CGRect(x: 14, y: 186, width: 272, height: 16))
 lblOffset.text = "Side Offset: 0px"
 lblOffset.textColor = .white
@@ -683,45 +564,41 @@ let btnClose = makeMenuBtn(title: "Close Menu", frame: CGRect(x: 14, y: 240, wid
 btnClose.addTarget(self, action: #selector(closeMenu), for: .touchUpInside)
 menuView.addSubview(btnClose)
 }
-func updateQualityAndFPSUI() {
-switch graphicsQuality {
-case 0:
-btnQuality.setTitle("Quality: LOW", for: .normal)
-btnQuality.backgroundColor = UIColor(red: 0.18, green: 0.72, blue: 0.4, alpha: 0.45)
-case 1:
-btnQuality.setTitle("Quality: MEDIUM", for: .normal)
-btnQuality.backgroundColor = UIColor(red: 0.2, green: 0.55, blue: 0.9, alpha: 0.45)
-default:
-btnQuality.setTitle("Quality: HIGH", for: .normal)
-btnQuality.backgroundColor = UIColor(red: 0.9, green: 0.45, blue: 0.15, alpha: 0.45)
+func updatePerfButtonsUI() {
+let gfxNames = ["LOW", "MED", "HIGH"]
+let name = gfxQuality >= 0 && gfxQuality < gfxNames.count ? gfxNames[gfxQuality] : "MED"
+btnGfx.setTitle("Graphics: (name)", for: .normal)
+if gfxQuality == 0 {
+btnGfx.backgroundColor = UIColor(red: 0.18, green: 0.72, blue: 0.4, alpha: 0.45)
+} else if gfxQuality == 2 {
+btnGfx.backgroundColor = UIColor(red: 0.25, green: 0.55, blue: 0.95, alpha: 0.45)
+} else {
+btnGfx.backgroundColor = UIColor.white.withAlphaComponent(0.14)
 }
-btnFPS.setTitle(isMaxFPS ? "FPS: 120 MAX" : "FPS: 60", for: .normal)
-btnFPS.backgroundColor = isMaxFPS ? UIColor(red: 0.65, green: 0.35, blue: 0.9, alpha: 0.45) : UIColor.white.withAlphaComponent(0.14)
+let fpsLabel = fpsMode == 120 ? "120 MAX" : "60 SMOOTH"
+btnFps.setTitle("FPS: (fpsLabel)", for: .normal)
+btnFps.backgroundColor = fpsMode == 120
+? UIColor(red: 0.95, green: 0.6, blue: 0.15, alpha: 0.45)
+: UIColor(red: 0.18, green: 0.72, blue: 0.4, alpha: 0.45)
 }
 @objc func cycleGraphicsQuality() {
-graphicsQuality = (graphicsQuality + 1) % 3
+gfxQuality = (gfxQuality + 1) % 3
 saveLayout()
-updateQualityAndFPSUI()
-let label = graphicsQuality == 0 ? "LOW (Anti-Crash)" : (graphicsQuality == 1 ? "MEDIUM (Balanced)" : "HIGH")
-let alert = UIAlertController(
-title: "Graphics Quality: (label)",
-message: "Force-close and reopen the app once so the new WebGL resolution and RAM settings take full effect.",
-preferredStyle: .alert
-)
+updatePerfButtonsUI()
+showRestartAlert(title: "Graphics Quality Updated", message: "Force-close and reopen the app once to apply the new resolution & graphics setting.")
+}
+@objc func cycleFpsMode() {
+fpsMode = (fpsMode == 60) ? 120 : 60
+saveLayout()
+updatePerfButtonsUI()
+showRestartAlert(title: "Frame Rate Mode Updated", message: "Force-close and reopen the app once to apply (fpsMode == 120 ? "120 FPS High Frame Rate" : "60 FPS Smooth") mode.")
+}
+func showRestartAlert(title: String, message: String) {
+let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
 alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
 self?.menuView.isHidden = true
 })
 present(alert, animated: true)
-}
-@objc func toggleFPSMode() {
-isMaxFPS.toggle()
-saveLayout()
-updateQualityAndFPSUI()
-let dict: [String: Any] = ["hh": "fps", "max": isMaxFPS]
-if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
-let json = String(data: data, encoding: .utf8) {
-postToAllFrames(jsonPayload: json)
-}
 }
 func makeMenuBtn(title: String, frame: CGRect) -> UIButton {
 let b = UIButton(frame: frame)
@@ -759,70 +636,76 @@ btnSend.addTarget(self, action: #selector(sendChatAction), for: .touchUpInside)
 chatBar.addSubview(btnSend)
 }
 @objc func toggleMenu() {
-chatBar.isHidden = true
-chatField.resignFirstResponder()
 menuView.isHidden.toggle()
 }
 @objc func closeMenu() {
+isEditingLayout = false
+updateEditVisuals()
+saveLayout()
 menuView.isHidden = true
 }
 @objc func togglePad() {
 padVisible.toggle()
 padView.isHidden = !padVisible
-btnTog.alpha = padVisible ? 1.0 : 0.55
-if !padVisible {
-sendStopAllDirections()
-}
-}
-@objc func toggleChat() {
-menuView.isHidden = true
-chatBar.isHidden.toggle()
-if !chatBar.isHidden {
-chatField.becomeFirstResponder()
-} else {
-chatField.resignFirstResponder()
-}
-}
-@objc func sendChatAction() {
-let msg = (chatField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-chatField.text = ""
-chatField.resignFirstResponder()
-chatBar.isHidden = true
-guard !msg.isEmpty else { return }
-let dict: [String: Any] = ["hh": "chat", "msg": msg]
-if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
-let json = String(data: data, encoding: .utf8) {
-postToAllFrames(jsonPayload: json)
-}
-}
-func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-sendChatAction()
-return true
+btnTog.alpha = padVisible ? 1.0 : 0.45
+if !padVisible { sendStopAllDirections() }
 }
 @objc func toggleEditLayout() {
-isEditingLayout = true
-menuView.isHidden = true
-padView.isHidden = false
-padVisible = true
-editBar.isHidden = false
-for g in allDragGestures { g.isEnabled = true }
-for g in allSelectGestures { g.isEnabled = true }
+isEditingLayout.toggle()
+if isEditingLayout && !isDpad && selectedControlId.hasPrefix("dp_") {
+selectedControlId = "joy"
+} else if isEditingLayout && isDpad && selectedControlId == "joy" {
+selectedControlId = "atk"
+}
 updateEditVisuals()
+if isEditingLayout {
+menuView.isHidden = true
+sendStopAllDirections()
+} else {
+saveLayout()
+}
 }
 @objc func finishEditLayout() {
 isEditingLayout = false
-editBar.isHidden = true
-for g in allDragGestures { g.isEnabled = false }
-for g in allSelectGestures { g.isEnabled = false }
 updateEditVisuals()
 saveLayout()
 }
+func updateEditVisuals() {
+btnEdit.setTitle(isEditingLayout ? "Done & Save Layout" : "Customize Size & Position", for: .normal)
+editBar.isHidden = !isEditingLayout
+updateSelectedLabel()
+for g in allDragGestures {
+g.isEnabled = isEditingLayout
+}
+for g in allSelectGestures {
+g.isEnabled = isEditingLayout
+}
+for (id, v) in allControls {
+if isEditingLayout {
+if id == selectedControlId {
+v.layer.borderColor = UIColor.cyan.cgColor
+v.layer.borderWidth = 3
+} else {
+v.layer.borderColor = UIColor.systemYellow.cgColor
+v.layer.borderWidth = 2
+}
+} else {
+v.layer.borderWidth = 2
+if id == "run" && autoRun {
+v.layer.borderColor = UIColor.systemYellow.cgColor
+} else {
+v.layer.borderColor = UIColor.white.withAlphaComponent(0.55).cgColor
+}
+}
+}
+}
 @objc func switchMode() {
-sendStopAllDirections()
 isDpad.toggle()
 btnMode.setTitle(isDpad ? "Mode: D-PAD (Tap to Switch)" : "Mode: JOYSTICK (Tap to Switch)", for: .normal)
 for b in dpadButtons { b.isHidden = !isDpad }
 joyBase.isHidden = isDpad
+joyStates = ["w": false, "a": false, "s": false, "d": false]
+sendStopAllDirections()
 saveLayout()
 }
 @objc func toggleJoyJump() {
@@ -836,13 +719,13 @@ btnJoyDrop.setTitle(joyDrop ? "Joy Drop: ON" : "Joy Drop: OFF", for: .normal)
 saveLayout()
 }
 @objc func offsetMinus() {
-sideOffset = max(-20, sideOffset - 8)
+sideOffset = max(-20, sideOffset - 6)
 customOrigins.removeAll()
 applyOffsetsAndScales()
 saveLayout()
 }
 @objc func offsetPlus() {
-sideOffset = min(80, sideOffset + 8)
+sideOffset = min(60, sideOffset + 6)
 customOrigins.removeAll()
 applyOffsetsAndScales()
 saveLayout()
@@ -852,35 +735,143 @@ sideOffset = 0
 customOrigins.removeAll()
 customScales.removeAll()
 applyOffsetsAndScales()
+updateSelectedLabel()
 saveLayout()
+}
+func applyOffsetsAndScales() {
+lblOffset.text = "Side Offset: (Int(sideOffset))px"
+let midX = view.bounds.width / 2
+for (id, def) in defaultFrames {
+guard let v = allControls[id] else { continue }
+var f = def
+if def.origin.x < midX { f.origin.x += sideOffset }
+else { f.origin.x -= sideOffset }
+v.frame = f
+applyScale(to: id)
+}
+}
+@objc func handleDrag(_ g: UIPanGestureRecognizer) {
+guard isEditingLayout, let v = g.view else { return }
+if let id = v.accessibilityIdentifier, selectedControlId != id {
+selectedControlId = id
+updateEditVisuals()
+}
+let t = g.translation(in: padView)
+v.center = CGPoint(x: v.center.x + t.x, y: v.center.y + t.y)
+g.setTranslation(.zero, in: padView)
+if let id = v.accessibilityIdentifier {
+customOrigins[id] = v.frame.origin
+if g.state == .ended || g.state == .cancelled {
+saveLayout()
+}
+}
+}
+func updateJoystick(loc: CGPoint, active: Bool) {
+if isEditingLayout {
+selectedControlId = "joy"
+updateEditVisuals()
+return
+}
+let sc = customScales["joy"] ?? 1.0
+let center = CGPoint(x: joyBase.bounds.width / 2, y: joyBase.bounds.height / 2)
+let maxRadius = 38 * sc
+let deadzone = 12 * sc
+let vertThreshold = 22 * sc
+if active {
+var dx = loc.x - center.x
+var dy = loc.y - center.y
+let dist = hypot(dx, dy)
+if dist > maxRadius {
+dx = (dx / dist) * maxRadius
+dy = (dy / dist) * maxRadius
+}
+joyKnob.center = CGPoint(x: center.x + dx, y: center.y + dy)
+setJoyDir("a", on: dx < -deadzone, k: "a", cd: "KeyA", kc: 65)
+setJoyDir("d", on: dx > deadzone, k: "d", cd: "KeyD", kc: 68)
+setJoyDir("w", on: joyJump && dy < -vertThreshold, k: "w", cd: "KeyW", kc: 87)
+setJoyDir("s", on: joyDrop && dy > vertThreshold, k: "s", cd: "KeyS", kc: 83)
+} else {
+joyKnob.center = center
+joyStates = ["w": false, "a": false, "s": false, "d": false]
+sendStopAllDirections()
+}
+}
+func setJoyDir(_ id: String, on: Bool, k: String, cd: String, kc: Int) {
+if joyStates[id] == on { return }
+joyStates[id] = on
+if on && (id == "a" || id == "d") {
+if autoRun {
+sendGameRun(key: k, code: cd, keyCode: kc)
+return
+}
+let now = CACurrentMediaTime()
+let prev = lastDirTime[id] ?? 0
+lastDirTime[id] = now
+if now - prev < 0.35 {
+sendGameRun(key: k, code: cd, keyCode: kc)
+return
+}
+}
+sendGameKey(key: k, code: cd, keyCode: kc, isDown: on)
+}
+@objc func toggleChat() {
+chatBar.isHidden.toggle()
+if !chatBar.isHidden {
+chatField.becomeFirstResponder()
+} else {
+chatField.resignFirstResponder()
+}
+}
+func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+sendChatAction()
+return true
+}
+@objc func sendChatAction() {
+let txt = chatField.text ?? ""
+chatField.text = ""
+chatField.resignFirstResponder()
+chatBar.isHidden = true
+guard !txt.isEmpty else { return }
+btnChatTop.setTitle("SENT", for: .normal)
+DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+self.btnChatTop.setTitle("CHAT", for: .normal)
+}
+let dict: [String: Any] = [
+"hh": "chat",
+"msg": txt
+]
+if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
+let json = String(data: data, encoding: .utf8) {
+postToAllFrames(jsonPayload: json)
+}
 }
 }
 class PassthroughView: UIView {
 override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
 let hit = super.hitTest(point, with: event)
-return hit === self ? nil : hit
+return hit == self ? nil : hit
 }
 }
 class GamePadButton: UIButton {
-var keyChar: String = ""
-var keyCodeStr: String = ""
-var keyCodeInt: Int = 0
-var isRound: Bool = true
+var keyChar = ""
+var keyCodeStr = ""
+var keyCodeInt = 0
+var isRound = true
 }
-class JoystickControl: UIView {
+class JoystickControl: UIControl {
 var onUpdate: ((CGPoint, Bool) -> Void)?
-override func touchesBegan(_ touches: Set, with event: UIEvent?) {
-guard let t = touches.first else { return }
-onUpdate?(t.location(in: self), true)
+override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+onUpdate?(touch.location(in: self), true)
+return true
 }
-override func touchesMoved(_ touches: Set, with event: UIEvent?) {
-guard let t = touches.first else { return }
-onUpdate?(t.location(in: self), true)
+override func continueTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+onUpdate?(touch.location(in: self), true)
+return true
 }
-override func touchesEnded(_ touches: Set, with event: UIEvent?) {
+override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
 onUpdate?(.zero, false)
 }
-override func touchesCancelled(_ touches: Set, with event: UIEvent?) {
+override func cancelTracking(with event: UIEvent?) {
 onUpdate?(.zero, false)
 }
 }
