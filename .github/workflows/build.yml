@@ -8,14 +8,19 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest # Uses Apple Silicon (arm64) for fast pre-built Homebrew bottles
+    runs-on: macos-15 # Apple Silicon runner with generally shorter queue times
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          curl -L https://github.com -o xcodegen.zip
+          unzip -q xcodegen.zip
+          sudo mkdir -p /usr/local/bin
+          sudo mv xcodegen/bin/xcodegen /usr/local/bin/xcodegen
+          rm -rf xcodegen xcodegen.zip
 
       - name: Generate Xcode Project
         run: xcodegen generate
