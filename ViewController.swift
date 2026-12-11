@@ -72,7 +72,8 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
         cfg.userContentController.addUserScript(WKUserScript(source: perfAndGraphicsJS(), injectionTime: .atDocumentStart, forMainFrameOnly: false))
-        cfg.userContentController.addUserScript(WKUserScript(source: screenAndBridgeJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
+        cfg.userContentController.addUserScript(WKUserScript(source: fullScreenJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
+        cfg.userContentController.addUserScript(WKUserScript(source: controlsBridgeJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
 
         webView = WKWebView(frame: view.bounds, configuration: cfg)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -87,6 +88,11 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         if let u = URL(string: gameURL) {
             webView.load(URLRequest(url: u))
         }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        webView.evaluateJavaScript(fullScreenJS(), completionHandler: nil)
+        webView.evaluateJavaScript(controlsBridgeJS(), completionHandler: nil)
     }
 
     override func didReceiveMemoryWarning() {
@@ -149,7 +155,7 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         return js
     }
 
-    func screenAndBridgeJS() -> String {
+    func fullScreenJS() -> String {
         var c1 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;max-width:100vw!important;overflow:hidden!important;background:#000!important;}"
         c1 += "iframe[src*=facebook],.fb-page,.fb_iframe_widget,footer,.footer,header,nav,.itchio_bar,.adsbygoogle{display:none!important;}"
         c1 += "iframe:not([src*=facebook]){width:100vw!important;height:calc(100vh + 38px)!important;min-width:100vw!important;max-width:100vw!important;max-height:none!important;position:fixed!important;top:0!important;left:0!important;right:0!important;margin:0!important;border:none!important;transform:none!important;z-index:2147483647!important;}"
@@ -161,16 +167,36 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
 
         var js = "(function(){"
         js += "function stretch(el,hStr){if(!el||!el.style)return;el.style.setProperty('width','100vw','important');el.style.setProperty('min-width','100vw','important');el.style.setProperty('max-width','100vw','important');el.style.setProperty('height',hStr,'important');el.style.setProperty('left','0','important');el.style.setProperty('top','0','important');el.style.setProperty('margin','0','important');el.style.setProperty('padding','0','important');el.style.setProperty('transform','none','important');}"
-        js += "function fixMain(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='" + c1 + "';document.head.appendChild(s);}var ifr=document.querySelector('iframe:not([src*=facebook])');if(ifr){ifr.removeAttribute('width');ifr.removeAttribute('height');stretch(ifr,'calc(100vh + 38px)');var p=ifr.parentElement;while(p&&p!==document.documentElement){stretch(p,'100vh');p=p.parentElement;}}}"
-        js += "if(window.self===window.top){fixMain();setInterval(fixMain,700);return;}"
-        js += "function applyCanvas(c){if(!document.getElementById('hh-css2')){var s=document.createElement('style');s.id='hh-css2';s.textContent='" + c2 + "';document.head.appendChild(s);}c.removeAttribute('width');c.removeAttribute('height');stretch(c,'calc(100vh - 38px)');var p=c.parentElement;while(p&&p!==document.documentElement){stretch(p,'100vh');p=p.parentElement;}}"
-        js += "function fixCanvas(){var c=document.querySelector('canvas');if(!c){setTimeout(fixCanvas,400);return;}applyCanvas(c);try{window.dispatchEvent(new Event('resize'));}catch(e){}"
-        js += "if(!window.hhBound){window.hhBound=true;window.hhT1=null;window.hhT2=null;window.hhHeld={};window.hhWasMoving=false;"
-        js += "setInterval(function(){var cv=document.querySelector('canvas');if(cv)applyCanvas(cv);},700);"
-        js += "setTimeout(function(){try{window.dispatchEvent(new Event('resize'));}catch(e){}},1000);"
-        js += "setTimeout(function(){try{window.dispatchEvent(new Event('resize'));}catch(e){}},2500);"
-        js += "function clearRun(){if(window.hhT1){clearTimeout(window.hhT1);window.hhT1=null;}if(window.hhT2){clearTimeout(window.hhT2);window.hhT2=null;}}"
-        js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
+        js += "function runFS(){"
+        js += "var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';"
+        js += "if(window.self===window.top){"
+        js += "if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='" + c1 + "';document.head.appendChild(s);}"
+        js += "var ifr=document.querySelector('iframe:not([src*=facebook])');"
+        js += "if(ifr){ifr.removeAttribute('width');ifr.removeAttribute('height');stretch(ifr,'calc(100vh + 38px)');var p=ifr.parentElement;while(p&&p!==document.documentElement){stretch(p,'100vh');p=p.parentElement;}}"
+        js += "}else{"
+        js += "if(!document.getElementById('hh-css2')){var s2=document.createElement('style');s2.id='hh-css2';s2.textContent='" + c2 + "';document.head.appendChild(s2);}"
+        js += "var c=document.querySelector('canvas');"
+        js += "if(c){c.removeAttribute('width');c.removeAttribute('height');stretch(c,'calc(100vh - 38px)');var p2=c.parentElement;while(p2&&p2!==document.documentElement){stretch(p2,'100vh');p2=p2.parentElement;}}"
+        js += "}"
+        js += "}"
+        js += "runFS();setInterval(runFS,500);"
+        js += "})();"
+        return js
+    }
+
+    func controlsBridgeJS() -> String {
+        var js = "(function(){"
+        js += "if(window.self===window.top)return;"
+        js += "function bind(){"
+        js += "var c=document.querySelector('canvas');"
+        js += "if(!c){setTimeout(bind,400);return;}"
+        js += "try{window.dispatchEvent(new Event('resize'));}catch(e){}"
+        js += "if(window.hhBound)return;window.hhBound=true;"
+js += "window.hhT1=null;window.hhT2=null;window.hhHeld={};window.hhWasMoving=false;"
+js += "setTimeout(function(){try{window.dispatchEvent(new Event('resize'));}catch(e){}},1000);"
+js += "setTimeout(function(){try{window.dispatchEvent(new Event('resize'));}catch(e){}},2500);"
+js += "function clearRun(){if(window.hhT1){clearTimeout(window.hhT1);window.hhT1=null;}if(window.hhT2){clearTimeout(window.hhT2);window.hhT2=null;}}"
+js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
 js += "function fk(k,cd,kc,tp,tgt){var el=tgt||c;var cc=(tp==='keypress')?kc:0;var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,charCode:cc,which:kc,bubbles:true,cancelable:true});el.dispatchEvent(ev);if(el!==document)document.dispatchEvent(ev);if(el!==window)window.dispatchEvent(ev);}"
 js += "c.addEventListener('touchstart',function(ev){if(!ev.touches||!ev.touches.length)return;var t=ev.touches.item(0);c.focus();fm('mousemove',t.clientX,t.clientY);fm('mousedown',t.clientX,t.clientY);setTimeout(function(){fm('mouseup',t.clientX,t.clientY);fm('click',t.clientX,t.clientY);},40);},{passive:true});"
 js += "setInterval(function(){if(!window.hhHeld['a']&&!window.hhHeld['d']&&window.hhWasMoving){window.hhWasMoving=false;clearRun();fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');}},250);"
@@ -179,8 +205,8 @@ js += "if(d.hh==='key'){if(d.tp==='keydown'){window.hhHeld[d.k]=true;if(d.k==='a
 js += "if(d.hh==='run'){clearRun();window.hhHeld[d.k]=true;window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');window.hhT1=setTimeout(function(){if(!window.hhHeld[d.k]){fk(d.k,d.cd,d.kc,'keyup');return;}fk(d.k,d.cd,d.kc,'keyup');window.hhT2=setTimeout(function(){if(window.hhHeld[d.k])fk(d.k,d.cd,d.kc,'keydown');},32);},32);}"
 js += "if(d.hh==='stopall'){clearRun();window.hhHeld={};window.hhWasMoving=false;fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');fk('w','KeyW',87,'keyup');fk('s','KeyS',83,'keyup');}"
 js += "if(d.hh==='chat'&&d.msg){c.focus();fk('Enter','Enter',13,'keydown',c);fk('Enter','Enter',13,'keypress',c);fk('Enter','Enter',13,'keyup',c);var r=c.getBoundingClientRect(),cx=r.left+r.width0.14,cy=r.top+r.height0.955;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);setTimeout(function(){var gi=document.activeElement;if(!gi||(gi.tagName!=='INPUT'&&gi.tagName!=='TEXTAREA'&&!gi.isContentEditable)){gi=document.querySelector('input,textarea,[contenteditable=true]');}var tgt=gi||c;if(tgt.focus)tgt.focus();if(gi&&(gi.tagName==='INPUT'||gi.tagName==='TEXTAREA')){var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;if(setter&&gi.tagName==='INPUT')setter.call(gi,d.msg);else gi.value=d.msg;}else if(gi&&gi.isContentEditable){gi.textContent=d.msg;}for(var i=0;i<d.msg.length;i++){var ch=d.msg.charAt(i),cc=ch.charCodeAt(0),uc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),uc,'keydown',tgt);fk(ch,'Key'+ch.toUpperCase(),cc,'keypress',tgt);fk(ch,'Key'+ch.toUpperCase(),uc,'keyup',tgt);}try{tgt.dispatchEvent(new Event('input',{bubbles:true}));tgt.dispatchEvent(new Event('change',{bubbles:true}));}catch(err){}setTimeout(function(){fk('Enter','Enter',13,'keydown',tgt);fk('Enter','Enter',13,'keypress',tgt);fk('Enter','Enter',13,'keyup',tgt);c.focus();},160);},260);}"
-js += "});}}"
-js += "fixCanvas();})();"
+js += "});}"
+js += "bind();})();"
 return js
 }
 func postToAllFrames(jsonPayload: String) {
