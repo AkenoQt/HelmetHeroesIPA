@@ -13,14 +13,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install XcodeGen (Fast)
-        run: |
-          curl -L https://github.com -o xcodegen.zip
-          unzip -q xcodegen.zip
-          sudo cp -f xcodegen/bin/xcodegen /usr/local/bin/xcodegen
-          sudo mkdir -p /usr/local/share
-          sudo cp -rf xcodegen/share/xcodegen /usr/local/share/xcodegen
-          rm -rf xcodegen xcodegen.zip
+      - name: Install XcodeGen
+        run: brew install xcodegen
 
       - name: Generate Xcode Project
         run: xcodegen generate
