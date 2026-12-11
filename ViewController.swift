@@ -124,7 +124,6 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         js += "function clearRun(){if(window.hhT1){clearTimeout(window.hhT1);window.hhT1=null;}if(window.hhT2){clearTimeout(window.hhT2);window.hhT2=null;}}"
         js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
         js += "function fk(k,cd,kc,tp,tgt){var el=tgt||c;var cc=(tp==='keypress')?kc:0;var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,charCode:cc,which:kc,bubbles:true,cancelable:true});el.dispatchEvent(ev);if(el!==document)document.dispatchEvent(ev);if(el!==window)window.dispatchEvent(ev);}"
-        js += "c.addEventListener('touchstart',function(ev){if(!ev.touches||!ev.touches.length)return;var t=ev.touches[0];c.focus();fm('mousemove',t.clientX,t.clientY);fm('mousedown',t.clientX,t.clientY);setTimeout(function(){fm('mouseup',t.clientX,t.clientY);fm('click',t.clientX,t.clientY);},40);},{passive:true});"
         js += "setInterval(function(){if(!window.hhHeld['a']&&!window.hhHeld['d']&&window.hhWasMoving){window.hhWasMoving=false;clearRun();fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');}},250);"
         js += "window.addEventListener('message',function(e){var d=e.data;if(!d||!d.hh)return;"
         js += "if(d.hh==='key'){if(d.tp==='keydown'){window.hhHeld[d.k]=true;if(d.k==='a'||d.k==='d')window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');}else{window.hhHeld[d.k]=false;if(d.k==='a'||d.k==='d')clearRun();fk(d.k,d.cd,d.kc,'keyup');}}"
@@ -138,16 +137,17 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
 
     func postToAllFrames(jsonPayload: String) {
         let js = "(function(){var p=\(jsonPayload);function b(w){try{w.postMessage(p,'*');}catch(e){}for(var i=0;i<w.frames.length;i++){try{b(w.frames[i]);}catch(e){}}}b(window);})();"
-webView.evaluateJavaScript(js, completionHandler: nil)
-}
-func sendGameKey(key: String, code: String, keyCode: Int, isDown: Bool) {
-let dict: [String: Any] = [
-"hh": "key",
-"k": key,
-"cd": code,
-"kc": keyCode,
-"tp": isDown ? "keydown" : "keyup"
-]
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    func sendGameKey(key: String, code: String, keyCode: Int, isDown: Bool) {
+        let dict: [String: Any] = [
+            "hh": "key",
+            "k": key,
+            "cd": code,
+            "kc": keyCode,
+            "tp": isDown ? "keydown" : "keyup"
+        ]
 if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
 let json = String(data: data, encoding: .utf8) {
 postToAllFrames(jsonPayload: json)
@@ -485,37 +485,37 @@ title.textColor = .lightGray
 title.font = UIFont.systemFont(ofSize: 12, weight: .semibold)
 title.textAlignment = .center
 menuView.addSubview(title)
-btnEdit = makeMenuBtn(title: "Customize Size & Position", frame: CGRect(x: 14, y: 34, width: 272, height: 34))
+btnEdit = makeMenuBtn(title: "Customize Size & Position", frame: CGRect(x: 14, y: 34, width: 272, height: 32))
 btnEdit.addTarget(self, action: #selector(toggleEditLayout), for: .touchUpInside)
 menuView.addSubview(btnEdit)
-btnMode = makeMenuBtn(title: "Mode: D-PAD (Tap to Switch)", frame: CGRect(x: 14, y: 74, width: 272, height: 34))
+btnMode = makeMenuBtn(title: "Mode: D-PAD (Tap to Switch)", frame: CGRect(x: 14, y: 72, width: 272, height: 32))
 btnMode.addTarget(self, action: #selector(switchMode), for: .touchUpInside)
 menuView.addSubview(btnMode)
-btnJoyJump = makeMenuBtn(title: "Joy Jump: ON", frame: CGRect(x: 14, y: 114, width: 132, height: 34))
+btnJoyJump = makeMenuBtn(title: "Joy Jump: ON", frame: CGRect(x: 14, y: 110, width: 132, height: 32))
 btnJoyJump.addTarget(self, action: #selector(toggleJoyJump), for: .touchUpInside)
 menuView.addSubview(btnJoyJump)
-btnJoyDrop = makeMenuBtn(title: "Joy Drop: ON", frame: CGRect(x: 154, y: 114, width: 132, height: 34))
+btnJoyDrop = makeMenuBtn(title: "Joy Drop: ON", frame: CGRect(x: 154, y: 110, width: 132, height: 32))
 btnJoyDrop.addTarget(self, action: #selector(toggleJoyDrop), for: .touchUpInside)
 menuView.addSubview(btnJoyDrop)
-btnLite = makeMenuBtn(title: "Lite Mode (Anti-Lag): OFF", frame: CGRect(x: 14, y: 154, width: 272, height: 34))
+btnLite = makeMenuBtn(title: "Lite Mode (Anti-Lag): OFF", frame: CGRect(x: 14, y: 148, width: 272, height: 32))
 btnLite.addTarget(self, action: #selector(toggleLiteMode), for: .touchUpInside)
 menuView.addSubview(btnLite)
-lblOffset = UILabel(frame: CGRect(x: 14, y: 192, width: 272, height: 16))
+lblOffset = UILabel(frame: CGRect(x: 14, y: 186, width: 272, height: 16))
 lblOffset.text = "Side Offset: 0px"
 lblOffset.textColor = .white
 lblOffset.font = UIFont.systemFont(ofSize: 11)
 lblOffset.textAlignment = .center
 menuView.addSubview(lblOffset)
-let btnMinus = makeMenuBtn(title: "-", frame: CGRect(x: 14, y: 210, width: 84, height: 28))
+let btnMinus = makeMenuBtn(title: "-", frame: CGRect(x: 14, y: 204, width: 84, height: 28))
 btnMinus.addTarget(self, action: #selector(offsetMinus), for: .touchUpInside)
 menuView.addSubview(btnMinus)
-let btnPlus = makeMenuBtn(title: "+", frame: CGRect(x: 108, y: 210, width: 84, height: 28))
+let btnPlus = makeMenuBtn(title: "+", frame: CGRect(x: 108, y: 204, width: 84, height: 28))
 btnPlus.addTarget(self, action: #selector(offsetPlus), for: .touchUpInside)
 menuView.addSubview(btnPlus)
-let btnReset = makeMenuBtn(title: "Reset All", frame: CGRect(x: 202, y: 210, width: 84, height: 28))
+let btnReset = makeMenuBtn(title: "Reset All", frame: CGRect(x: 202, y: 204, width: 84, height: 28))
 btnReset.addTarget(self, action: #selector(resetLayout), for: .touchUpInside)
 menuView.addSubview(btnReset)
-let btnClose = makeMenuBtn(title: "Close Menu", frame: CGRect(x: 14, y: 244, width: 272, height: 28))
+let btnClose = makeMenuBtn(title: "Close Menu", frame: CGRect(x: 14, y: 240, width: 272, height: 28))
 btnClose.addTarget(self, action: #selector(closeMenu), for: .touchUpInside)
 menuView.addSubview(btnClose)
 }
@@ -529,7 +529,7 @@ saveLayout()
 updateLiteBtnUI()
 let alert = UIAlertController(
 title: liteMode ? "Lite Mode Enabled" : "Lite Mode Disabled",
-message: "Force-close and reopen the app once so settings take full effect.",
+message: "Force-close and reopen the app once so low-RAM WebGL settings take full effect.",
 preferredStyle: .alert
 )
 alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
