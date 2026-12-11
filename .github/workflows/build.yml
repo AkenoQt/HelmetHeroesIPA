@@ -1,37 +1,47 @@
 name: Build IPA
+
 on:
-  workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, master ]
+  workflow_dispatch:
 
 jobs:
   build:
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v4
+    runs-on: macos-15
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen (Fast)
+        run: |
+          curl -L https://github.com -o xcodegen.zip
+          unzip -q xcodegen.zip
+          sudo cp -f xcodegen/bin/xcodegen /usr/local/bin/xcodegen
+          sudo mkdir -p /usr/local/share
+          sudo cp -rf xcodegen/share/xcodegen /usr/local/share/xcodegen
+          rm -rf xcodegen xcodegen.zip
 
       - name: Generate Xcode Project
         run: xcodegen generate
 
       - name: Build Unsigned App
         run: |
-          xcodebuild -project HelmetHeroes.xcodeproj \
+          xcodebuild \
+            -project HelmetHeroes.xcodeproj \
             -scheme HelmetHeroes \
             -configuration Release \
             -sdk iphoneos \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
+            -derivedDataPath build \
             CODE_SIGN_IDENTITY="" \
-            CONFIGURATION_BUILD_DIR=build
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
 
       - name: Package IPA
         run: |
           mkdir -p Payload
-          cp -r build/HelmetHeroes.app Payload/
-          zip -r HelmetHeroes.ipa Payload
+          cp -r build/Build/Products/Release-iphoneos/HelmetHeroes.app Payload/
+          zip -qr HelmetHeroes.ipa Payload
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
