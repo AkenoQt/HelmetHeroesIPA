@@ -123,16 +123,16 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         }
 
         var js = "(function(){"
-        js += "try{var dpr=\(targetDpr);Object.defineProperty(window,'devicePixelRatio',{get:function(){return dpr;},configurable:true});}catch(e){}"
+        js += "try{var dpr=" + targetDpr + ";Object.defineProperty(window,'devicePixelRatio',{get:function(){return dpr;},configurable:true});}catch(e){}"
         js += "var orig=HTMLCanvasElement.prototype.getContext;"
         js += "HTMLCanvasElement.prototype.getContext=function(t,a){"
         js += "if(t==='webgl'||t==='webgl2'||t==='experimental-webgl'){"
-        js += "a=Object.assign({},a,{antialias:\(antialias),powerPreference:'\(powerPref)',preserveDrawingBuffer:false,desynchronized:true});"
+        js += "a=Object.assign({},a,{antialias:" + antialias + ",powerPreference:'" + powerPref + "',preserveDrawingBuffer:false,desynchronized:true});"
         js += "}else if(t==='2d'){"
         js += "a=Object.assign({},a,{alpha:false,desynchronized:true});"
         js += "}"
         js += "var ctx=orig.call(this,t,a);"
-        js += "if(ctx&&t==='2d'&&\(gfxQuality)==0){try{ctx.imageSmoothingEnabled=false;}catch(e){}}"
+        js += "if(ctx&&t==='2d'&&" + String(gfxQuality) + "==0){try{ctx.imageSmoothingEnabled=false;}catch(e){}}"
         js += "return ctx;"
         js += "};"
 
@@ -159,9 +159,9 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         c2 += "input,textarea{font-size:16px!important;-webkit-user-select:text!important;user-select:text!important;}"
         c2 += "canvas{width:100vw!important;height:calc(100vh - 38px)!important;max-width:100vw!important;max-height:calc(100vh - 38px)!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;image-rendering:optimizeSpeed;}"
 
-        var js = "(function(){function fixMain(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='\(c1)';document.head.appendChild(s);}}"
+        var js = "(function(){function fixMain(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='" + c1 + "';document.head.appendChild(s);}}"
         js += "if(window.self===window.top){fixMain();setTimeout(fixMain,1200);setTimeout(fixMain,3500);return;}"
-        js += "function fixCanvas(){var c=document.querySelector('canvas');if(!c){setTimeout(fixCanvas,600);return;}if(!document.getElementById('hh-css2')){var s=document.createElement('style');s.id='hh-css2';s.textContent='\(c2)';document.head.appendChild(s);try{window.dispatchEvent(new Event('resize'));}catch(e){}}"
+        js += "function fixCanvas(){var c=document.querySelector('canvas');if(!c){setTimeout(fixCanvas,600);return;}if(!document.getElementById('hh-css2')){var s=document.createElement('style');s.id='hh-css2';s.textContent='" + c2 + "';document.head.appendChild(s);try{window.dispatchEvent(new Event('resize'));}catch(e){}}"
         js += "if(!window.hhBound){window.hhBound=true;window.hhT1=null;window.hhT2=null;window.hhHeld={};window.hhWasMoving=false;"
         js += "function clearRun(){if(window.hhT1){clearTimeout(window.hhT1);window.hhT1=null;}if(window.hhT2){clearTimeout(window.hhT2);window.hhT2=null;}}"
         js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
@@ -178,7 +178,7 @@ js += "fixCanvas();})();"
 return js
 }
 func postToAllFrames(jsonPayload: String) {
-let js = "(function(){var p=(jsonPayload);function b(w){try{w.postMessage(p,'*');}catch(e){}for(var i=0;i<w.frames.length;i++){try{b(w.frames[i]);}catch(e){}}}b(window);})();"
+let js = "(function(){var p=" + jsonPayload + ";function b(w){try{w.postMessage(p,'*');}catch(e){}for(var i=0;i<w.frames.length;i++){try{b(w.frames[i]);}catch(e){}}}b(window);})();"
 webView.evaluateJavaScript(js, completionHandler: nil)
 }
 func sendGameKey(key: String, code: String, keyCode: Int, isDown: Bool) {
@@ -424,7 +424,8 @@ return id.uppercased()
 }
 func updateSelectedLabel() {
 let sc = customScales[selectedControlId] ?? 1.0
-lblSelectedBtn.text = "Selected: (displayName(for: selectedControlId)) ((Int(round(sc * 100)))%)"
+let pct = Int(round(sc * 100))
+lblSelectedBtn.text = "Selected: " + displayName(for: selectedControlId) + " (" + String(pct) + "%)"
 }
 @objc func handleSelectControl(_ g: UITapGestureRecognizer) {
 guard isEditingLayout, let id = g.view?.accessibilityIdentifier else { return }
@@ -567,7 +568,7 @@ menuView.addSubview(btnClose)
 func updatePerfButtonsUI() {
 let gfxNames = ["LOW", "MED", "HIGH"]
 let name = gfxQuality >= 0 && gfxQuality < gfxNames.count ? gfxNames[gfxQuality] : "MED"
-btnGfx.setTitle("Graphics: (name)", for: .normal)
+btnGfx.setTitle("Graphics: " + name, for: .normal)
 if gfxQuality == 0 {
 btnGfx.backgroundColor = UIColor(red: 0.18, green: 0.72, blue: 0.4, alpha: 0.45)
 } else if gfxQuality == 2 {
@@ -576,7 +577,7 @@ btnGfx.backgroundColor = UIColor(red: 0.25, green: 0.55, blue: 0.95, alpha: 0.45
 btnGfx.backgroundColor = UIColor.white.withAlphaComponent(0.14)
 }
 let fpsLabel = fpsMode == 120 ? "120 MAX" : "60 SMOOTH"
-btnFps.setTitle("FPS: (fpsLabel)", for: .normal)
+btnFps.setTitle("FPS: " + fpsLabel, for: .normal)
 btnFps.backgroundColor = fpsMode == 120
 ? UIColor(red: 0.95, green: 0.6, blue: 0.15, alpha: 0.45)
 : UIColor(red: 0.18, green: 0.72, blue: 0.4, alpha: 0.45)
@@ -585,13 +586,14 @@ btnFps.backgroundColor = fpsMode == 120
 gfxQuality = (gfxQuality + 1) % 3
 saveLayout()
 updatePerfButtonsUI()
-showRestartAlert(title: "Graphics Quality Updated", message: "Force-close and reopen the app once to apply the new resolution & graphics setting.")
+showRestartAlert(title: "Graphics Quality Updated", message: "Force-close and reopen the app once to apply the new resolution and graphics setting.")
 }
 @objc func cycleFpsMode() {
 fpsMode = (fpsMode == 60) ? 120 : 60
 saveLayout()
 updatePerfButtonsUI()
-showRestartAlert(title: "Frame Rate Mode Updated", message: "Force-close and reopen the app once to apply (fpsMode == 120 ? "120 FPS High Frame Rate" : "60 FPS Smooth") mode.")
+let modeText = fpsMode == 120 ? "120 FPS High Frame Rate" : "60 FPS Smooth"
+showRestartAlert(title: "Frame Rate Mode Updated", message: "Force-close and reopen the app once to apply " + modeText + " mode.")
 }
 func showRestartAlert(title: String, message: String) {
 let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
@@ -739,7 +741,7 @@ updateSelectedLabel()
 saveLayout()
 }
 func applyOffsetsAndScales() {
-lblOffset.text = "Side Offset: (Int(sideOffset))px"
+lblOffset.text = "Side Offset: " + String(Int(sideOffset)) + "px"
 let midX = view.bounds.width / 2
 for (id, def) in defaultFrames {
 guard let v = allControls[id] else { continue }
