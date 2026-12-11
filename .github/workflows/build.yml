@@ -2,47 +2,42 @@ name: Build IPA
 
 on:
   push:
-    branches:
-      - main
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: macos-15 # Apple Silicon runner with generally shorter queue times
+    runs-on: macos-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install XcodeGen
+      - name: Select Xcode
         run: |
-          curl -L https://github.com -o xcodegen.zip
-          unzip -q xcodegen.zip
-          sudo mkdir -p /usr/local/bin
-          sudo mv xcodegen/bin/xcodegen /usr/local/bin/xcodegen
-          rm -rf xcodegen xcodegen.zip
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
+          xcodebuild -version
 
-      - name: Generate Xcode Project
-        run: xcodegen generate
-
-      - name: Build Unsigned App
+      - name: Build unsigned .app
         run: |
+          PROJ=$(find . -maxdepth 3 -name "*.xcodeproj" | head -n 1)
+          SCHEME=$(xcodebuild -list -project "$PROJ" | awk '/Schemes:/{flag=1;next}/^$/{flag=0}flag' | head -n 1 | xargs)
           xcodebuild clean build \
-            -project *.xcodeproj \
-            -scheme HelmetHeroes \
+            -project "$PROJ" \
+            -scheme "$SCHEME" \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
-            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGN_IDENTITY=""
 
-      - name: Package IPA
+      - name: Package .ipa
         run: |
           mkdir -p Payload
-          cp -r build/Build/Products/Release-iphoneos/*.app Payload/
-          zip -r HelmetHeroes.ipa Payload
-          rm -rf Payload
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -name "*.app" | head -n 1)
+          cp -r "$APP_PATH" Payload/
+          zip -qr HelmetHeroes.ipa Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
