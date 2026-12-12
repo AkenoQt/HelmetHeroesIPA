@@ -1,40 +1,61 @@
-name: Build IPA
+name: Build iOS IPA
+
 on:
-  workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
+  workflow_dispatch:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    name: Build Unsigned IPA
+    runs-on: macos-latest
+    timeout-minutes: 30
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Check Runner & Xcode Environment
+        run: |
+          sw_vers
+          xcodebuild -version
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          if ! command -v xcodegen &> /dev/null; then
+            brew install xcodegen
+          fi
 
       - name: Generate Xcode Project
-        run: xcodegen generate
-
-      - name: Build Unsigned App
         run: |
-          xcodebuild -project HelmetHeroes.xcodeproj \
-            -scheme HelmetHeroes \
+          xcodegen generate
+
+      - name: Build & Archive (Unsigned)
+        run: |
+          xcodebuild clean archive \
+            -project *.xcodeproj \
+            -scheme "$(xcodebuild -list -json | python3 -c 'import sys, json; print(json.load(sys.stdin)["project"]["schemes"][0])')" \
             -configuration Release \
             -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            CONFIGURATION_BUILD_DIR=build
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
 
-      - name: Package IPA
+      - name: Package Archive into IPA
         run: |
-          mkdir -p Payload
-          cp -r build/HelmetHeroes.app Payload/
-          zip -r HelmetHeroes.ipa Payload
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -r "$RUNNER_TEMP/App.xcarchive/Products/Applications/"*.app "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -qry App-Unsigned.ipa Payload
 
-      - name: Upload IPA
+      - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HelmetHeroes-IPA
-          path: HelmetHeroes.ipa
+          name: iOS-Unsigned-IPA
+          path: ${{ runner.temp }}/App-Unsigned.ipa
+          retention-days: 7
