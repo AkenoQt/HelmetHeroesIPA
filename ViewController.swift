@@ -17,8 +17,7 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var btnRun: UIButton!
     var btnEdit: UIButton!
     var btnMode: UIButton!
-    var btnGfx: UIButton!
-    var btnFps: UIButton!
+    var btnLite: UIButton!
     var btnJoyJump: UIButton!
     var btnJoyDrop: UIButton!
     var lblOffset: UILabel!
@@ -38,8 +37,7 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
     var autoRun = false
     var joyJump = true
     var joyDrop = true
-    var gfxQuality = 1
-    var fpsMode = 60
+    var liteMode = false
     var isEditingLayout = false
     var padVisible = true
     var sideOffset: CGFloat = 0
@@ -55,25 +53,17 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         view.backgroundColor = .black
         UIApplication.shared.isIdleTimerDisabled = true
 
-        let ud = UserDefaults.standard
-        if ud.object(forKey: "hh_gfxQuality") != nil {
-            gfxQuality = ud.integer(forKey: "hh_gfxQuality")
-        } else if ud.bool(forKey: "hh_liteMode") {
-            gfxQuality = 0
-        }
-        if ud.object(forKey: "hh_fpsMode") != nil {
-            fpsMode = ud.integer(forKey: "hh_fpsMode")
-        }
-
-        URLCache.shared.memoryCapacity = gfxQuality == 0 ? 4 * 1024 * 1024 : 12 * 1024 * 1024
-        URLCache.shared.diskCapacity = gfxQuality == 0 ? 12 * 1024 * 1024 : 36 * 1024 * 1024
+        liteMode = UserDefaults.standard.bool(forKey: "hh_liteMode")
+        URLCache.shared.memoryCapacity = liteMode ? 2 * 1024 * 1024 : 8 * 1024 * 1024
+        URLCache.shared.diskCapacity = liteMode ? 8 * 1024 * 1024 : 32 * 1024 * 1024
 
         let cfg = WKWebViewConfiguration()
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
-        cfg.userContentController.addUserScript(WKUserScript(source: perfAndGraphicsJS(), injectionTime: .atDocumentStart, forMainFrameOnly: false))
-        cfg.userContentController.addUserScript(WKUserScript(source: fullScreenJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
-        cfg.userContentController.addUserScript(WKUserScript(source: controlsBridgeJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
+        if liteMode {
+            cfg.userContentController.addUserScript(WKUserScript(source: safeLiteModeJS(), injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
+        cfg.userContentController.addUserScript(WKUserScript(source: screenAndBridgeJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: false))
 
         webView = WKWebView(frame: view.bounds, configuration: cfg)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -90,11 +80,6 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         }
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        webView.evaluateJavaScript(fullScreenJS(), completionHandler: nil)
-        webView.evaluateJavaScript(controlsBridgeJS(), completionHandler: nil)
-    }
-
     override func didReceiveMemoryWarning() {
         super.didReceiveMemoryWarning()
         URLCache.shared.removeAllCachedResponses()
@@ -109,116 +94,61 @@ class ViewController: UIViewController, WKNavigationDelegate, UITextFieldDelegat
         }
     }
 
-    func perfAndGraphicsJS() -> String {
-        let targetDpr: String
-        let antialias: String
-        let powerPref: String
-        switch gfxQuality {
-        case 0:
-            targetDpr = "0.65"
-            antialias = "false"
-            powerPref = "low-power"
-        case 1:
-            targetDpr = "1.0"
-            antialias = "false"
-            powerPref = "default"
-        default:
-            targetDpr = "Math.min(window.devicePixelRatio || 2, 2.5)"
-            antialias = "true"
-            powerPref = "high-performance"
-        }
-
+    func safeLiteModeJS() -> String {
         var js = "(function(){"
-        js += "try{var dpr=" + targetDpr + ";Object.defineProperty(window,'devicePixelRatio',{get:function(){return dpr;},configurable:true});}catch(e){}"
         js += "var orig=HTMLCanvasElement.prototype.getContext;"
         js += "HTMLCanvasElement.prototype.getContext=function(t,a){"
         js += "if(t==='webgl'||t==='webgl2'||t==='experimental-webgl'){"
-        js += "a=Object.assign({},a,{antialias:" + antialias + ",powerPreference:'" + powerPref + "',preserveDrawingBuffer:false,desynchronized:true});"
-        js += "}else if(t==='2d'){"
-        js += "a=Object.assign({},a,{alpha:false,desynchronized:true});"
+        js += "a=Object.assign({},a,{antialias:false,powerPreference:'low-power',preserveDrawingBuffer:false,depth:false,stencil:false});"
         js += "}"
-        js += "var ctx=orig.call(this,t,a);"
-        js += "if(ctx&&t==='2d'&&" + String(gfxQuality) + "==0){try{ctx.imageSmoothingEnabled=false;}catch(e){}}"
-        js += "return ctx;"
+        js += "return orig.call(this,t,a);"
         js += "};"
-
-        if fpsMode == 60 {
-            js += "var origRAF=window.requestAnimationFrame;"
-            js += "var lastT=0,minStep=1000/61;"
-            js += "window.requestAnimationFrame=function(cb){"
-            js += "return origRAF.call(window,function(now){"
-            js += "if(now-lastT<minStep){origRAF.call(window,function(n2){lastT=n2;cb(n2);});return;}"
-            js += "lastT=now;cb(now);"
-            js += "});};"
-        }
         js += "})();"
         return js
     }
 
-    func fullScreenJS() -> String {
-        var c1 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;overflow:hidden!important;background:#000!important;}"
-        c1 += "iframe[src*=facebook],.fb-page,.fb_iframe_widget,footer,.footer,header,nav,.itchio_bar,.adsbygoogle{display:none!important;}"
-        c1 += "iframe:not([src*=facebook]){width:100vw!important;height:100vh!important;min-width:100vw!important;max-width:100vw!important;min-height:100vh!important;max-height:100vh!important;position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;margin:0!important;border:none!important;transform:none!important;z-index:2147483647!important;}"
+    func screenAndBridgeJS() -> String {
+        var c1 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;}"
+        c1 += "iframe[src*=facebook],.fb-page,.fb_iframe_widget,footer,.footer,header,nav,.itchio_bar{display:none!important;}"
+        c1 += "iframe:not([src*=facebook]){width:100vw!important;height:calc(100vh + 38px)!important;max-width:100vw!important;max-height:none!important;position:fixed!important;top:0!important;left:0!important;border:none!important;z-index:1!important;}"
 
-        var c2 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;overflow:hidden!important;background:#000!important;user-select:none;-webkit-user-select:none;}"
+        var c2 = "html,body{margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;overflow:hidden!important;background:#000!important;user-select:none;-webkit-user-select:none;}"
         c2 += ".footer,.itchio_bar,a[href*=itch],button[title*=Fullscreen]{display:none!important;}"
         c2 += "input,textarea{font-size:16px!important;-webkit-user-select:text!important;user-select:text!important;}"
-        c2 += "canvas{width:100vw!important;height:100vh!important;min-width:100vw!important;max-width:100vw!important;min-height:100vh!important;max-height:100vh!important;object-fit:contain!important;position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;margin:0!important;transform:none!important;z-index:2147483647!important;background:#000!important;}"
+        c2 += "canvas{width:100vw!important;height:calc(100vh - 38px)!important;max-width:100vw!important;max-height:calc(100vh - 38px)!important;object-fit:fill!important;position:fixed!important;top:0!important;left:0!important;image-rendering:optimizeSpeed;}"
 
-        var js = "(function(){"
-        js += "function fitBox(el){if(!el||!el.style)return;el.style.setProperty('width','100vw','important');el.style.setProperty('min-width','100vw','important');el.style.setProperty('max-width','100vw','important');el.style.setProperty('height','100vh','important');el.style.setProperty('min-height','100vh','important');el.style.setProperty('max-height','100vh','important');el.style.setProperty('left','0','important');el.style.setProperty('top','0','important');el.style.setProperty('margin','0','important');el.style.setProperty('padding','0','important');el.style.setProperty('transform','none','important');}"
-        js += "function runFS(){"
-        js += "var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';"
-        js += "if(window.self===window.top){"
-        js += "if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='" + c1 + "';document.head.appendChild(s);}"
-        js += "var ifr=document.querySelector('iframe:not([src*=facebook])');"
-        js += "if(ifr){fitBox(ifr);var p=ifr.parentElement;while(p&&p!==document.documentElement){fitBox(p);p=p.parentElement;}}"
-        js += "}else{"
-        js += "if(!document.getElementById('hh-css2')){var s2=document.createElement('style');s2.id='hh-css2';s2.textContent='" + c2 + "';document.head.appendChild(s2);}"
-        js += "var c=document.querySelector('canvas');"
-        js += "if(c){fitBox(c);var p2=c.parentElement;while(p2&&p2!==document.documentElement){fitBox(p2);p2=p2.parentElement;}}"
-        js += "}"
-        js += "}"
-        js += "runFS();setInterval(runFS,500);"
-        js += "})();"
+        var js = "(function(){function fixMain(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m);}m.content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';if(!document.getElementById('hh-css1')){var s=document.createElement('style');s.id='hh-css1';s.textContent='\(c1)';document.head.appendChild(s);}}"
+        js += "if(window.self===window.top){fixMain();setTimeout(fixMain,1200);setTimeout(fixMain,3500);return;}"
+        js += "function fixCanvas(){var c=document.querySelector('canvas');if(!c){setTimeout(fixCanvas,600);return;}if(!document.getElementById('hh-css2')){var s=document.createElement('style');s.id='hh-css2';s.textContent='\(c2)';document.head.appendChild(s);}"
+        js += "if(!window.hhBound){window.hhBound=true;window.hhT1=null;window.hhT2=null;window.hhHeld={};window.hhWasMoving=false;"
+        js += "function clearRun(){if(window.hhT1){clearTimeout(window.hhT1);window.hhT1=null;}if(window.hhT2){clearTimeout(window.hhT2);window.hhT2=null;}}"
+        js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
+        js += "function fk(k,cd,kc,tp,tgt){var el=tgt||c;var cc=(tp==='keypress')?kc:0;var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,charCode:cc,which:kc,bubbles:true,cancelable:true});el.dispatchEvent(ev);if(el!==document)document.dispatchEvent(ev);if(el!==window)window.dispatchEvent(ev);}"
+        js += "setInterval(function(){if(!window.hhHeld['a']&&!window.hhHeld['d']&&window.hhWasMoving){window.hhWasMoving=false;clearRun();fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');}},250);"
+        js += "window.addEventListener('message',function(e){var d=e.data;if(!d||!d.hh)return;"
+        js += "if(d.hh==='key'){if(d.tp==='keydown'){window.hhHeld[d.k]=true;if(d.k==='a'||d.k==='d')window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');}else{window.hhHeld[d.k]=false;if(d.k==='a'||d.k==='d')clearRun();fk(d.k,d.cd,d.kc,'keyup');}}"
+        js += "if(d.hh==='run'){clearRun();window.hhHeld[d.k]=true;window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');window.hhT1=setTimeout(function(){if(!window.hhHeld[d.k]){fk(d.k,d.cd,d.kc,'keyup');return;}fk(d.k,d.cd,d.kc,'keyup');window.hhT2=setTimeout(function(){if(window.hhHeld[d.k])fk(d.k,d.cd,d.kc,'keydown');},32);},32);}"
+        js += "if(d.hh==='stopall'){clearRun();window.hhHeld={};window.hhWasMoving=false;fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');fk('w','KeyW',87,'keyup');fk('s','KeyS',83,'keyup');}"
+        js += "if(d.hh==='chat'&&d.msg){c.focus();fk('Enter','Enter',13,'keydown',c);fk('Enter','Enter',13,'keypress',c);fk('Enter','Enter',13,'keyup',c);var r=c.getBoundingClientRect(),cx=r.left+r.width*0.14,cy=r.top+r.height*0.955;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);setTimeout(function(){var gi=document.activeElement;if(!gi||(gi.tagName!=='INPUT'&&gi.tagName!=='TEXTAREA'&&!gi.isContentEditable)){gi=document.querySelector('input,textarea,[contenteditable=true]');}var tgt=gi||c;if(tgt.focus)tgt.focus();if(gi&&(gi.tagName==='INPUT'||gi.tagName==='TEXTAREA')){var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;if(setter&&gi.tagName==='INPUT')setter.call(gi,d.msg);else gi.value=d.msg;}else if(gi&&gi.isContentEditable){gi.textContent=d.msg;}for(var i=0;i<d.msg.length;i++){var ch=d.msg[i],cc=ch.charCodeAt(0),uc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),uc,'keydown',tgt);fk(ch,'Key'+ch.toUpperCase(),cc,'keypress',tgt);fk(ch,'Key'+ch.toUpperCase(),uc,'keyup',tgt);}try{tgt.dispatchEvent(new Event('input',{bubbles:true}));tgt.dispatchEvent(new Event('change',{bubbles:true}));}catch(err){}setTimeout(function(){fk('Enter','Enter',13,'keydown',tgt);fk('Enter','Enter',13,'keypress',tgt);fk('Enter','Enter',13,'keyup',tgt);c.focus();},160);},260);}"
+        js += "});}}"
+        js += "fixCanvas();})();"
         return js
     }
 
-    func controlsBridgeJS() -> String {
-        var js = "(function(){"
-        js += "if(window.self===window.top)return;"
-        js += "function bind(){"
-        js += "var c=document.querySelector('canvas');"
-        js += "if(!c){setTimeout(bind,400);return;}"
-        js += "if(window.hhBound)return;window.hhBound=true;"
-        js += "window.hhT1=null;window.hhT2=null;window.hhHeld={};window.hhWasMoving=false;"
-js += "function clearRun(){if(window.hhT1){clearTimeout(window.hhT1);window.hhT1=null;}if(window.hhT2){clearTimeout(window.hhT2);window.hhT2=null;}}"
-js += "function fm(t,x,y){var o={bubbles:true,cancelable:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:t==='mouseup'?0:1};c.dispatchEvent(new MouseEvent(t,o));window.dispatchEvent(new MouseEvent(t,o));}"
-js += "function fk(k,cd,kc,tp,tgt){var el=tgt||c;var cc=(tp==='keypress')?kc:0;var ev=new KeyboardEvent(tp,{key:k,code:cd,keyCode:kc,charCode:cc,which:kc,bubbles:true,cancelable:true});el.dispatchEvent(ev);if(el!==document)document.dispatchEvent(ev);if(el!==window)window.dispatchEvent(ev);}"
-js += "c.addEventListener('touchstart',function(ev){if(!ev.touches||!ev.touches.length)return;var t=ev.touches.item(0);c.focus();fm('mousemove',t.clientX,t.clientY);fm('mousedown',t.clientX,t.clientY);setTimeout(function(){fm('mouseup',t.clientX,t.clientY);fm('click',t.clientX,t.clientY);},40);},{passive:true});"
-js += "setInterval(function(){if(!window.hhHeld['a']&&!window.hhHeld['d']&&window.hhWasMoving){window.hhWasMoving=false;clearRun();fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');}},250);"
-js += "window.addEventListener('message',function(e){var d=e.data;if(!d||!d.hh)return;"
-js += "if(d.hh==='key'){if(d.tp==='keydown'){window.hhHeld[d.k]=true;if(d.k==='a'||d.k==='d')window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');}else{window.hhHeld[d.k]=false;if(d.k==='a'||d.k==='d')clearRun();fk(d.k,d.cd,d.kc,'keyup');}}"
-js += "if(d.hh==='run'){clearRun();window.hhHeld[d.k]=true;window.hhWasMoving=true;c.focus();fk(d.k,d.cd,d.kc,'keydown');window.hhT1=setTimeout(function(){if(!window.hhHeld[d.k]){fk(d.k,d.cd,d.kc,'keyup');return;}fk(d.k,d.cd,d.kc,'keyup');window.hhT2=setTimeout(function(){if(window.hhHeld[d.k])fk(d.k,d.cd,d.kc,'keydown');},32);},32);}"
-js += "if(d.hh==='stopall'){clearRun();window.hhHeld={};window.hhWasMoving=false;fk('a','KeyA',65,'keyup');fk('d','KeyD',68,'keyup');fk('w','KeyW',87,'keyup');fk('s','KeyS',83,'keyup');}"
-js += "if(d.hh==='chat'&&d.msg){c.focus();fk('Enter','Enter',13,'keydown',c);fk('Enter','Enter',13,'keypress',c);fk('Enter','Enter',13,'keyup',c);var r=c.getBoundingClientRect();var cx=r.left+r.width0.14;var cy=r.top+r.height0.955;fm('mousemove',cx,cy);fm('mousedown',cx,cy);fm('mouseup',cx,cy);fm('click',cx,cy);setTimeout(function(){var gi=document.activeElement;if(!gi||(gi.tagName!=='INPUT'&&gi.tagName!=='TEXTAREA'&&!gi.isContentEditable)){gi=document.querySelector('input,textarea,[contenteditable=true]');}var tgt=gi||c;if(tgt.focus)tgt.focus();if(gi&&(gi.tagName==='INPUT'||gi.tagName==='TEXTAREA')){var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;if(setter&&gi.tagName==='INPUT')setter.call(gi,d.msg);else gi.value=d.msg;}else if(gi&&gi.isContentEditable){gi.textContent=d.msg;}for(var i=0;i<d.msg.length;i++){var ch=d.msg.charAt(i),cc=ch.charCodeAt(0),uc=ch.toUpperCase().charCodeAt(0);fk(ch,'Key'+ch.toUpperCase(),uc,'keydown',tgt);fk(ch,'Key'+ch.toUpperCase(),cc,'keypress',tgt);fk(ch,'Key'+ch.toUpperCase(),uc,'keyup',tgt);}try{tgt.dispatchEvent(new Event('input',{bubbles:true}));tgt.dispatchEvent(new Event('change',{bubbles:true}));}catch(err){}setTimeout(function(){fk('Enter','Enter',13,'keydown',tgt);fk('Enter','Enter',13,'keypress',tgt);fk('Enter','Enter',13,'keyup',tgt);c.focus();},160);},260);}"
-js += "});}"
-js += "bind();})();"
-return js
-}
-func postToAllFrames(jsonPayload: String) {
-let js = "(function(){var p=" + jsonPayload + ";function b(w){try{w.postMessage(p,'*');}catch(e){}for(var i=0;i<w.frames.length;i++){try{b(w.frames.item(i));}catch(e){}}}b(window);})();"
-webView.evaluateJavaScript(js, completionHandler: nil)
-}
-func sendGameKey(key: String, code: String, keyCode: Int, isDown: Bool) {
-let dict: [String: Any] = [
-"hh": "key",
-"k": key,
-"cd": code,
-"kc": keyCode,
-"tp": isDown ? "keydown" : "keyup"
-]
-if let data = try? JSONSerialization.data(withJSONObject: dict),
+    func postToAllFrames(jsonPayload: String) {
+        let js = "(function(){var p=\(jsonPayload);function b(w){try{w.postMessage(p,'*');}catch(e){}for(var i=0;i<w.frames.length;i++){try{b(w.frames[i]);}catch(e){}}}b(window);})();"
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    func sendGameKey(key: String, code: String, keyCode: Int, isDown: Bool) {
+        let dict: [String: Any] = [
+            "hh": "key",
+            "k": key,
+            "cd": code,
+            "kc": keyCode,
+            "tp": isDown ? "keydown" : "keyup"
+        ]
+if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
 let json = String(data: data, encoding: .utf8) {
 postToAllFrames(jsonPayload: json)
 }
@@ -230,14 +160,14 @@ let dict: [String: Any] = [
 "cd": code,
 "kc": keyCode
 ]
-if let data = try? JSONSerialization.data(withJSONObject: dict),
+if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
 let json = String(data: data, encoding: .utf8) {
 postToAllFrames(jsonPayload: json)
 }
 }
 func sendStopAllDirections() {
 let dict: [String: Any] = ["hh": "stopall"]
-if let data = try? JSONSerialization.data(withJSONObject: dict),
+if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
 let json = String(data: data, encoding: .utf8) {
 postToAllFrames(jsonPayload: json)
 }
@@ -247,8 +177,7 @@ let ud = UserDefaults.standard
 ud.set(isDpad, forKey: "hh_isDpad")
 ud.set(joyJump, forKey: "hh_joyJump")
 ud.set(joyDrop, forKey: "hh_joyDrop")
-ud.set(gfxQuality, forKey: "hh_gfxQuality")
-ud.set(fpsMode, forKey: "hh_fpsMode")
+ud.set(liteMode, forKey: "hh_liteMode")
 ud.set(Double(sideOffset), forKey: "hh_sideOffset")
 var savedPoints: [String: [Double]] = [:]
 for (id, pt) in customOrigins {
@@ -277,7 +206,7 @@ if ud.object(forKey: "hh_joyDrop") != nil {
 joyDrop = ud.bool(forKey: "hh_joyDrop")
 btnJoyDrop.setTitle(joyDrop ? "Joy Drop: ON" : "Joy Drop: OFF", for: .normal)
 }
-updatePerfButtonsUI()
+updateLiteBtnUI()
 if ud.object(forKey: "hh_sideOffset") != nil {
 sideOffset = CGFloat(ud.double(forKey: "hh_sideOffset"))
 }
@@ -453,8 +382,7 @@ return id.uppercased()
 }
 func updateSelectedLabel() {
 let sc = customScales[selectedControlId] ?? 1.0
-let pct = Int(round(sc * 100))
-lblSelectedBtn.text = "Selected: " + displayName(for: selectedControlId) + " (" + String(pct) + "%)"
+lblSelectedBtn.text = "Selected: (displayName(for: selectedControlId)) ((Int(round(sc * 100)))%)"
 }
 @objc func handleSelectControl(_ g: UITapGestureRecognizer) {
 guard isEditingLayout, let id = g.view?.accessibilityIdentifier else { return }
@@ -569,12 +497,9 @@ menuView.addSubview(btnJoyJump)
 btnJoyDrop = makeMenuBtn(title: "Joy Drop: ON", frame: CGRect(x: 154, y: 110, width: 132, height: 32))
 btnJoyDrop.addTarget(self, action: #selector(toggleJoyDrop), for: .touchUpInside)
 menuView.addSubview(btnJoyDrop)
-btnGfx = makeMenuBtn(title: "Graphics: MED", frame: CGRect(x: 14, y: 148, width: 132, height: 32))
-btnGfx.addTarget(self, action: #selector(cycleGraphicsQuality), for: .touchUpInside)
-menuView.addSubview(btnGfx)
-btnFps = makeMenuBtn(title: "FPS: 60 SMOOTH", frame: CGRect(x: 154, y: 148, width: 132, height: 32))
-btnFps.addTarget(self, action: #selector(cycleFpsMode), for: .touchUpInside)
-menuView.addSubview(btnFps)
+btnLite = makeMenuBtn(title: "Lite Mode (Anti-Lag): OFF", frame: CGRect(x: 14, y: 148, width: 272, height: 32))
+btnLite.addTarget(self, action: #selector(toggleLiteMode), for: .touchUpInside)
+menuView.addSubview(btnLite)
 lblOffset = UILabel(frame: CGRect(x: 14, y: 186, width: 272, height: 16))
 lblOffset.text = "Side Offset: 0px"
 lblOffset.textColor = .white
@@ -594,38 +519,19 @@ let btnClose = makeMenuBtn(title: "Close Menu", frame: CGRect(x: 14, y: 240, wid
 btnClose.addTarget(self, action: #selector(closeMenu), for: .touchUpInside)
 menuView.addSubview(btnClose)
 }
-func updatePerfButtonsUI() {
-let gfxNames = ["LOW", "MED", "HIGH"]
-let name = gfxQuality >= 0 && gfxQuality < gfxNames.count ? gfxNames[gfxQuality] : "MED"
-btnGfx.setTitle("Graphics: " + name, for: .normal)
-if gfxQuality == 0 {
-btnGfx.backgroundColor = UIColor(red: 0.18, green: 0.72, blue: 0.4, alpha: 0.45)
-} else if gfxQuality == 2 {
-btnGfx.backgroundColor = UIColor(red: 0.25, green: 0.55, blue: 0.95, alpha: 0.45)
-} else {
-btnGfx.backgroundColor = UIColor.white.withAlphaComponent(0.14)
+func updateLiteBtnUI() {
+btnLite.setTitle(liteMode ? "Lite Mode (Anti-Lag): ON" : "Lite Mode (Anti-Lag): OFF", for: .normal)
+btnLite.backgroundColor = liteMode ? UIColor(red: 0.18, green: 0.72, blue: 0.4, alpha: 0.45) : UIColor.white.withAlphaComponent(0.14)
 }
-let fpsLabel = fpsMode == 120 ? "120 MAX" : "60 SMOOTH"
-btnFps.setTitle("FPS: " + fpsLabel, for: .normal)
-btnFps.backgroundColor = fpsMode == 120
-? UIColor(red: 0.95, green: 0.6, blue: 0.15, alpha: 0.45)
-: UIColor(red: 0.18, green: 0.72, blue: 0.4, alpha: 0.45)
-}
-@objc func cycleGraphicsQuality() {
-gfxQuality = (gfxQuality + 1) % 3
+@objc func toggleLiteMode() {
+liteMode.toggle()
 saveLayout()
-updatePerfButtonsUI()
-showRestartAlert(title: "Graphics Quality Updated", message: "Force-close and reopen the app once to apply the new resolution and graphics setting.")
-}
-@objc func cycleFpsMode() {
-fpsMode = (fpsMode == 60) ? 120 : 60
-saveLayout()
-updatePerfButtonsUI()
-let modeText = fpsMode == 120 ? "120 FPS High Frame Rate" : "60 FPS Smooth"
-showRestartAlert(title: "Frame Rate Mode Updated", message: "Force-close and reopen the app once to apply " + modeText + " mode.")
-}
-func showRestartAlert(title: String, message: String) {
-let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+updateLiteBtnUI()
+let alert = UIAlertController(
+title: liteMode ? "Lite Mode Enabled" : "Lite Mode Disabled",
+message: "Force-close and reopen the app once so low-RAM WebGL settings take full effect.",
+preferredStyle: .alert
+)
 alert.addAction(UIAlertAction(title: "OK", style: .default) { [weak self] _ in
 self?.menuView.isHidden = true
 })
@@ -770,7 +676,7 @@ updateSelectedLabel()
 saveLayout()
 }
 func applyOffsetsAndScales() {
-lblOffset.text = "Side Offset: " + String(Int(sideOffset)) + "px"
+lblOffset.text = "Side Offset: (Int(sideOffset))px"
 let midX = view.bounds.width / 2
 for (id, def) in defaultFrames {
 guard let v = allControls[id] else { continue }
@@ -871,7 +777,7 @@ let dict: [String: Any] = [
 "hh": "chat",
 "msg": txt
 ]
-if let data = try? JSONSerialization.data(withJSONObject: dict),
+if let data = try? JSONSerialization.data(withJSONObject: dict, options: []),
 let json = String(data: data, encoding: .utf8) {
 postToAllFrames(jsonPayload: json)
 }
