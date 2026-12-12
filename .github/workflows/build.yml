@@ -1,45 +1,39 @@
 name: Build IPA
-
 on:
-  push:
-    branches: [ main, master ]
   workflow_dispatch:
+  push:
+    branches: [ main ]
 
 jobs:
   build:
-    runs-on: macos-26
-
+    runs-on: macos-15-intel
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Select Xcode
-        run: |
-          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
-          xcodebuild -version
+      - name: Install XcodeGen
+        run: brew install xcodegen
 
-      - name: Build unsigned .app
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build Unsigned App
         run: |
-          PROJ=$(find . -maxdepth 3 -name "*.xcodeproj" | head -n 1)
-          SCHEME=$(xcodebuild -list -project "$PROJ" | awk '/Schemes:/{flag=1;next}/^$/{flag=0}flag' | head -n 1 | xargs)
-          xcodebuild clean build \
-            -project "$PROJ" \
-            -scheme "$SCHEME" \
+          xcodebuild -project HelmetHeroes.xcodeproj \
+            -scheme HelmetHeroes \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" \
+            CONFIGURATION_BUILD_DIR=build
 
-      - name: Package .ipa
+      - name: Package IPA
         run: |
           mkdir -p Payload
-          APP_PATH=$(find build/Build/Products/Release-iphoneos -name "*.app" | head -n 1)
-          cp -r "$APP_PATH" Payload/
-          zip -qr HelmetHeroes.ipa Payload
+          cp -r build/HelmetHeroes.app Payload/
+          zip -r HelmetHeroes.ipa Payload
 
-      - name: Upload IPA Artifact
+      - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
           name: HelmetHeroes-IPA
